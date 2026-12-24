@@ -1,0 +1,147 @@
+/* ============================================================================
+   3. GRAFO DE CONEXIONES CULTURALES & ÁRBOL CELESTIAL (MODO INMERSIVO)
+   ============================================================================ */
+.graph-mode-toggle {
+  display: flex;
+  background: var(--bg-main);
+  padding: 3px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  gap: 2px;
+}
+
+.graph-view-container {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 38px);
+  width: 100%;
+  padding: 0;
+  gap: 0;
+  position: relative;
+  contain: layout size;
+}
+
+.graph-toolbar {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 20px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-card);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-color);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+  gap: 10px;
+  contain: paint layout;
+  isolation: isolate;
+}
+
+.btn-toggle-graph-toolbar {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  padding: 0;
+}
+
+.btn-toggle-graph-toolbar:hover {
+  color: var(--text-main);
+  border-color: var(--accent);
+}
+
+.btn-toggle-graph-toolbar .lucide {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.22s ease;
+}
+
+/* Estado colapsado: solo queda el cuadradito flotando en la esquina derecha */
+.graph-toolbar.collapsed {
+  left: auto;
+  width: auto;
+  padding: 5px;
+}
+
+.graph-toolbar.collapsed .graph-title-info,
+.graph-toolbar.collapsed .graph-type-filters {
+  display: none;
+}
+
+.graph-toolbar.collapsed .btn-toggle-graph-toolbar .lucide {
+  transform: rotate(180deg);
+}
+
+.graph-title-info { 
+  display: flex; 
+  align-items: center; 
+  gap: 12px; 
+}
+
+.graph-title-info h3 { 
+  font-size: 0.95rem; 
+  font-weight: 700; 
+  display: flex; 
+  align-items: center; 
+  gap: 6px; 
+}
+
+.graph-type-filters {
+  display: flex;
+  background: var(--bg-main);
+  padding: 3px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-color);
+  gap: 2px;
+}
+
+.graph-filter-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.graph-filter-btn.active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.cultural-graph-canvas,
+.cultural-tree-canvas {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 0;
+  background-color: transparent !important;
+  overflow: hidden;
+  position: relative;
+  contain: strict;
+}
+
+/* MODO INMERSIVO: Contenedor a pantalla completa (la barra retráctil ya es global en layout.css) */
+.main-content.graph-immersive {
+  position: relative;
+  padding: 0 !important;
+  overflow: hidden;
+}
+

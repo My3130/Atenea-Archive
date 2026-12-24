@@ -1,0 +1,240 @@
+/* ============================================================================
+   5. VISTA ESTADÍSTICAS CULTURALES
+   ============================================================================ */
+.stats-view-container {
+  padding: 20px 28px 60px 28px;
+  max-width: 1050px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  contain: layout;
+}
+
+.stats-cards-grid { 
+  display: grid; 
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+  gap: 16px; 
+}
+
+.stat-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  overflow: hidden;
+  contain: paint layout;
+}
+
+.stat-icon { 
+  color: var(--accent); 
+  margin-bottom: 2px; 
+}
+
+.stat-icon .lucide { 
+  width: 20px; 
+  height: 20px; 
+}
+
+.stat-val { 
+  font-size: 1.8rem; 
+  font-weight: 800; 
+  color: var(--text-main); 
+  line-height: 1.1; 
+}
+
+.stat-label { 
+  font-size: 0.76rem; 
+  color: var(--text-muted); 
+  font-weight: 500; 
+}
+
+.stats-details-layout { 
+  display: grid; 
+  grid-template-columns: 1fr 1fr; 
+  gap: 20px; 
+}
+
+.stats-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  contain: paint layout;
+}
+
+.stats-panel h4 {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+}
+
+.stats-ranking-list { 
+  display: flex; 
+  flex-direction: column; 
+  gap: 8px; 
+}
+
+.stat-rank-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 65px;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.78rem;
+  padding: 7px 10px;
+  background: var(--bg-main);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.stat-rank-row:hover { 
+  border-color: var(--accent); 
+  background: var(--bg-card-hover);
+}
+
+.stat-rank-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-main);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stat-rank-bar-track {
+  width: 100%;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+[data-theme="light"] .stat-rank-bar-track {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.stat-rank-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+}
+
+.stat-rank-val {
+  text-align: right;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+/* Botón folder-minus en tarjeta */
+.btn-remove-from-collection {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--wishlist-gold);
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-remove-from-collection:hover {
+  background: var(--wishlist-gold);
+  color: #111;
+}
+
+.btn-remove-from-collection .lucide {
+  width: 13px;
+  height: 13px;
+}
+
+/* Cesto flotante de arrastre en la esquina inferior derecha */
+.floating-remove-dropzone {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  background: rgba(22, 22, 28, 0.88);
+  border: 2px dashed rgba(245, 158, 11, 0.45);
+  border-radius: 14px;
+  padding: 12px 18px;
+  z-index: 50;
+  cursor: pointer;
+  user-select: none;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  transform: translateY(0) scale(1);
+}
+
+.floating-remove-dropzone .dropzone-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--wishlist-gold);
+}
+
+.floating-remove-dropzone .dropzone-inner .lucide {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.floating-remove-dropzone .dropzone-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.floating-remove-dropzone .dropzone-text span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.floating-remove-dropzone .dropzone-text small {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+/* Efecto al empezar a arrastrar una tarjeta */
+.floating-remove-dropzone.drag-active {
+  border-color: var(--wishlist-gold);
+  background: rgba(245, 158, 11, 0.15);
+  transform: scale(1.04);
+}
+
+/* Efecto al situar la tarjeta encima del cesto */
+.floating-remove-dropzone.drag-over {
+  border-color: var(--status-todo) !important;
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-style: solid !important;
+  transform: scale(1.08) !important;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.45);
+}
+
+.floating-remove-dropzone.drag-over .dropzone-inner {
+  color: var(--status-todo);
+}
+
+.floating-remove-dropzone.drag-over .dropzone-text span {
+  color: #ff8080;
+}

@@ -40,23 +40,18 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'Atenea v__VERSION__'
           releaseBody: |
-            ## 🏛️ Atenea v0.3.2 — Optimización Profunda de GPU, Scroll y Portadas
+            ## 🏛️ Atenea v0.3.3 — Árbol Celestial Vivo y Arquitectura Modular
 
-            Atenea **v0.3.2** consolida la estética monocroma con una puesta a punto enfocada en reducir drásticamente el consumo de RAM, VRAM y GPU en colecciones grandes, manteniendo una experiencia instantánea en Modo Oscuro y Modo Claro.
+            Atenea **v0.3.3** Versión centrada en dar movimiento contemplativo de bajo consumo al **Árbol Celestial 3D** y consolidar una arquitectura interna limpia y modular en Vanilla JS y CSS.
 
-            ### 🖼️ Compresión de Portadas por Dimensiones Reales
-            - **Límite estricto de resolución (<= 420×640 px WebP):** El compresor comprueba las dimensiones reales de cada imagen antes de aceptarla, evitando que portadas ligeras en disco pero gigantes en resolución saturen la memoria gráfica.
-            - **Cobertura completa en importación y respaldo:** Aplicado en descargas masivas de portadas y restauraciones de bóvedas `.atenea` / `.zip`, con respaldo seguro si un archivo presenta formato dañado.
-            - **Migración silenciosa en segundo plano:** Las bibliotecas existentes se optimizan por lotes sin bloquear la interfaz ni romper las imágenes visibles durante la sesión.
-
-            ### ⚡ Scroll Fluido y Hover Monocromo de Mínimo Consumo GPU
-            - **Scroll sin recálculo universal:** Eliminado el selector universal en `.is-scrolling`, aprovechando la herencia de `pointer-events` sobre el contenedor de biblioteca.
-            - **Hover instantáneo sin animaciones por fotograma:** Sustituidas las transiciones y escalados/elevaciones en Biblioteca (Cuadrícula, Muro Medio/Compacto y Vista Lista), Cronología (Calendario, Diario Vertical e Historia) y Estadísticas por resaltados monocromos nítidos e instantáneos.
-            - **Virtualización de listas largas:** Incorporado `content-visibility: auto` en Vista Lista, Diario Vertical e Historia para evitar trabajo de pintado y layout fuera de pantalla.
-
-            ### 🗺️ Atlas Cultural SVG Más Fluido
-            - **Tooltip acelerado por GPU:** Posicionamiento mediante `translate3d` sin reescrituras innecesarias del DOM mientras el cursor permanece sobre el mismo país.
-            - **Pan y hover sincronizados:** Agrupación de actualizaciones de arrastre y tooltip con `requestAnimationFrame`, manteniendo intactos zoom, filtros e inspector de obras.
+            ### 🌲 Árbol Celestial 3D con Giro Cósmico Inteligente
+            - **Rotación orbital de bajo consumo (~30 FPS):** Giro suave y continuo independiente de los Hz del monitor (idéntica velocidad en pantallas de 60 Hz y 144 Hz sin disparar la GPU en reposo).
+            - **Pausa automática inteligente:** Se detiene al instante al posar el cursor sobre una estrella/constelación para facilitar la lectura, al arrastrar o hacer zoom manualmente (reanudándose tras un breve reposo) y al ocultar o minimizar la ventana.
+            - **Control manual en pantalla:** Nuevo botón discreto **Pausar Giro / Reanudar Giro** junto a *Apagar Visor 3D* para congelar la escena en cualquier momento.
+            - **Limpieza determinista:** Cancelación completa de bucles, listeners y temporizadores al apagar el visor o cambiar de pestaña.
+            
+            ### 🧩 Refactorización Modular Interna
+            - **Código y estilos desacoplados:** Reorganizados `views.css`, `views.js`, `api.js` y `state.js` en submódulos cohesivos por dominio (`src/styles/views/`, `src/views/`, `src/api/`, `src/state/`) mediante barriles compatibles y grafo de dependencias sin ciclos, manteniendo intactos el rendimiento de la v0.3.2 y el modo 100% offline.
 
             *Actualización recomendada para todos los usuarios. Descarga el instalador (.exe o .msi) correspondiente a tu sistema.*
           releaseDraft: true

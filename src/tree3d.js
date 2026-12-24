@@ -35,6 +35,19 @@ let isRenderPending = false;
 let isThrottleQueued = false;
 let lastRenderTime = 0;
 
+// Control de giro orbital de bajo consumo (~30 FPS)
+const AUTO_ROTATE_SPEED = 0.5;
+const AUTO_ROTATE_INTERVAL_MS = 33;
+let isAutoRotatePausedByUser = false;
+let isUserInteracting = false;
+let autoRotateRafId = null;
+let autoRotateResumeTimer = null;
+let hoverResumeTimer = null;
+let lastAutoRotateTick = 0;
+let onControlsStartRef = null;
+let onControlsEndRef = null;
+let onVisibilityChangeRef = null;
+
 // Objetos interactivos y sistemas de etiquetas
 let starPointsMesh = null;
 let starDataList = []; // { item, position, index, titleSprite, titleMat }
@@ -85,6 +98,70 @@ function computeItemsSignature(items = []) {
   return items
     .map(i => `${i.id}:${i.title || ''}:${i.userRating || 0}:${(i.tags || []).join(',')}:${i.country || ''}`)
     .join('|');
+}
+
+function canAutoRotate() {
+  return (
+    isMounted &&
+    !isLoadingModel &&
+    Boolean(controls) &&
+    !isAutoRotatePausedByUser &&
+    !isUserInteracting &&
+    hoveredStarIndex === -1 &&
+    !document.hidden
+  );
+}
+
+function clearAutoRotateTimers() {
+  if (autoRotateResumeTimer !== null) {
+    clearTimeout(autoRotateResumeTimer);
+    autoRotateResumeTimer = null;
+  }
+  if (hoverResumeTimer !== null) {
+    clearTimeout(hoverResumeTimer);
+    hoverResumeTimer = null;
+  }
+}
+
+function stopAutoRotateTicker() {
+  if (autoRotateRafId !== null) {
+    cancelAnimationFrame(autoRotateRafId);
+    autoRotateRafId = null;
+  }
+}
+
+function scheduleAutoRotateTick() {
+  if (!canAutoRotate()) {
+    stopAutoRotateTicker();
+    return;
+  }
+  if (autoRotateRafId !== null) return;
+
+  autoRotateRafId = requestAnimationFrame((now) => {
+    autoRotateRafId = null;
+    if (!canAutoRotate()) return;
+
+    if (lastAutoRotateTick === 0) {
+      lastAutoRotateTick = now;
+    }
+
+    const elapsedMs = now - lastAutoRotateTick;
+    if (elapsedMs >= AUTO_ROTATE_INTERVAL_MS) {
+      const dtSeconds = Math.min(0.1, elapsedMs / 1000);
+      lastAutoRotateTick = now;
+      controls.autoRotate = true;
+      controls.update(dtSeconds);
+    }
+
+    scheduleAutoRotateTick();
+  });
+}
+
+function startAutoRotate() {
+  if (!canAutoRotate()) return;
+  controls.autoRotate = true;
+  lastAutoRotateTick = performance.now();
+  scheduleAutoRotateTick();
 }
 
 // ----------------------------------------------------------------------------
@@ -240,6 +317,9 @@ export async function mountTree3D(container, libraryItems = [], onPowerOff = nul
       lastRenderedSignature = newSignature;
       rebuildStarsLayer(libraryItems);
       requestTreeRender();
+      if (canAutoRotate()) {
+        startAutoRotate();
+      }
       return;
     }
   }
@@ -274,8 +354,46 @@ export async function mountTree3D(container, libraryItems = [], onPowerOff = nul
   controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false;
   controls.maxPolarAngle = Math.PI / 2 + 0.05;
-  controls.autoRotate = false;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
   controls.addEventListener('change', requestTreeRender);
+
+  onControlsStartRef = () => {
+    isUserInteracting = true;
+    if (autoRotateResumeTimer !== null) {
+      clearTimeout(autoRotateResumeTimer);
+      autoRotateResumeTimer = null;
+    }
+    stopAutoRotateTicker();
+    if (controls) controls.autoRotate = false;
+  };
+
+  onControlsEndRef = () => {
+    if (autoRotateResumeTimer !== null) {
+      clearTimeout(autoRotateResumeTimer);
+    }
+    autoRotateResumeTimer = setTimeout(() => {
+      autoRotateResumeTimer = null;
+      isUserInteracting = false;
+      if (canAutoRotate()) {
+        startAutoRotate();
+      }
+    }, 1800);
+  };
+
+  controls.addEventListener('start', onControlsStartRef);
+  controls.addEventListener('end', onControlsEndRef);
+
+  onVisibilityChangeRef = () => {
+    if (document.hidden) {
+      stopAutoRotateTicker();
+      if (controls) controls.autoRotate = false;
+    } else if (canAutoRotate()) {
+      startAutoRotate();
+    }
+  };
+
+  document.addEventListener('visibilitychange', onVisibilityChangeRef);
 
   const ambientLight = new THREE.AmbientLight('#1a2920', 1.45);
   scene.add(ambientLight);
@@ -376,6 +494,7 @@ export async function mountTree3D(container, libraryItems = [], onPowerOff = nul
       addPowerOffButton(container, onPowerOff);
 
       requestTreeRender();
+      startAutoRotate();
     },
     undefined,
     (err) => {
@@ -501,6 +620,10 @@ function buildEnvironmentFoliage(branchAnchors, rootAnchors, treeHeight, worldBo
 // ----------------------------------------------------------------------------
 function clearStarsLayer() {
   hoveredStarIndex = -1;
+  if (hoverResumeTimer !== null) {
+    clearTimeout(hoverResumeTimer);
+    hoverResumeTimer = null;
+  }
   starPointsMesh = null;
   starDataList = [];
   zoomMetaPool = [];
@@ -744,6 +867,12 @@ function setupInteractionEvents(container) {
       if (hitIndex !== hoveredStarIndex) {
         hoveredStarIndex = hitIndex;
         container.style.cursor = 'pointer';
+        if (hoverResumeTimer !== null) {
+          clearTimeout(hoverResumeTimer);
+          hoverResumeTimer = null;
+        }
+        stopAutoRotateTicker();
+        if (controls) controls.autoRotate = false;
         highlightConstellation(hitIndex);
         requestTreeRender();
       }
@@ -753,6 +882,15 @@ function setupInteractionEvents(container) {
         container.style.cursor = 'default';
         clearConstellationHighlight();
         requestTreeRender();
+        if (hoverResumeTimer !== null) {
+          clearTimeout(hoverResumeTimer);
+        }
+        hoverResumeTimer = setTimeout(() => {
+          hoverResumeTimer = null;
+          if (canAutoRotate()) {
+            startAutoRotate();
+          }
+        }, 400);
       }
     }
   }
@@ -799,17 +937,21 @@ function setupInteractionEvents(container) {
 }
 
 function addPowerOffButton(container, onPowerOff) {
-  let btn = container.querySelector('.btn-power-off-tree');
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.className = 'btn-power-off-tree';
-    btn.innerHTML = '<i data-lucide="power"></i> Apagar Visor 3D';
-    btn.title = 'Apagar el motor WebGL para liberar RAM y GPU inmediatamente';
-    btn.setAttribute('style', `
+  let bar = container.querySelector('.tree-3d-controls-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'tree-3d-controls-bar';
+    bar.setAttribute('style', `
       position: absolute;
       bottom: 20px;
       right: 20px;
       z-index: 15;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    `);
+
+    const btnBaseStyle = `
       background: rgba(15, 20, 18, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.14);
       color: #c4d6cb;
@@ -823,7 +965,54 @@ function addPowerOffButton(container, onPowerOff) {
       align-items: center;
       gap: 6px;
       transition: all 0.2s ease;
-    `);
+    `;
+
+    const rotateBtn = document.createElement('button');
+    rotateBtn.className = 'btn-toggle-rotate-tree';
+
+    const syncRotateBtnUI = () => {
+      if (isAutoRotatePausedByUser) {
+        rotateBtn.innerHTML = '<i data-lucide="play"></i> Reanudar Giro';
+        rotateBtn.title = 'Reanudar la rotación orbital automática de bajo consumo';
+      } else {
+        rotateBtn.innerHTML = '<i data-lucide="pause"></i> Pausar Giro';
+        rotateBtn.title = 'Pausar la rotación orbital automática del Árbol Cósmico';
+      }
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    rotateBtn.setAttribute('style', btnBaseStyle);
+    syncRotateBtnUI();
+
+    rotateBtn.addEventListener('mouseenter', () => {
+      rotateBtn.style.borderColor = 'rgba(255, 255, 255, 0.34)';
+      rotateBtn.style.color = '#eef4f0';
+    });
+    rotateBtn.addEventListener('mouseleave', () => {
+      rotateBtn.style.borderColor = 'rgba(255, 255, 255, 0.14)';
+      rotateBtn.style.color = '#c4d6cb';
+    });
+
+    rotateBtn.addEventListener('click', () => {
+      isAutoRotatePausedByUser = !isAutoRotatePausedByUser;
+      if (isAutoRotatePausedByUser) {
+        clearAutoRotateTimers();
+        stopAutoRotateTicker();
+        if (controls) controls.autoRotate = false;
+      } else {
+        isUserInteracting = false;
+        if (canAutoRotate()) {
+          startAutoRotate();
+        }
+      }
+      syncRotateBtnUI();
+    });
+
+    const btn = document.createElement('button');
+    btn.className = 'btn-power-off-tree';
+    btn.innerHTML = '<i data-lucide="power"></i> Apagar Visor 3D';
+    btn.title = 'Apagar el motor WebGL para liberar RAM y GPU inmediatamente';
+    btn.setAttribute('style', btnBaseStyle);
 
     btn.addEventListener('mouseenter', () => {
       btn.style.borderColor = 'rgba(239, 68, 68, 0.6)';
@@ -841,7 +1030,9 @@ function addPowerOffButton(container, onPowerOff) {
       }
     });
 
-    container.appendChild(btn);
+    bar.appendChild(rotateBtn);
+    bar.appendChild(btn);
+    container.appendChild(bar);
     if (window.lucide) window.lucide.createIcons();
   }
 }
@@ -852,10 +1043,24 @@ function addPowerOffButton(container, onPowerOff) {
 export function destroyTree3D() {
   isMounted = false;
   isLoadingModel = false;
+  isAutoRotatePausedByUser = false;
+  isUserInteracting = false;
+  lastAutoRotateTick = 0;
+  isRenderPending = false;
+  isThrottleQueued = false;
+  lastRenderTime = 0;
   lastRenderedSignature = '';
   savedBranchAnchors = [];
   savedWorldBox = null;
   savedTreeHeight = 0;
+
+  stopAutoRotateTicker();
+  clearAutoRotateTimers();
+
+  if (onVisibilityChangeRef) {
+    document.removeEventListener('visibilitychange', onVisibilityChangeRef);
+    onVisibilityChangeRef = null;
+  }
 
   clearStarsLayer();
 
@@ -865,9 +1070,18 @@ export function destroyTree3D() {
   }
 
   if (controls) {
+    controls.removeEventListener('change', requestTreeRender);
+    if (onControlsStartRef) {
+      controls.removeEventListener('start', onControlsStartRef);
+    }
+    if (onControlsEndRef) {
+      controls.removeEventListener('end', onControlsEndRef);
+    }
     controls.dispose();
     controls = null;
   }
+  onControlsStartRef = null;
+  onControlsEndRef = null;
 
   envDisposables.forEach((item) => {
     if (item && typeof item.dispose === 'function') {

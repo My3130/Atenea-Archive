@@ -1,0 +1,466 @@
+/* ============================================================================
+   1. VISTA COLECCIÓN (CUADRÍCULA NORMAL, MUROS DE PORTADAS Y LISTA)
+   ============================================================================ */
+.media-container { 
+  padding: 16px 24px 40px 24px; 
+}
+
+/* 1.1 CUADRÍCULA NORMAL CON FICHA COMPLETA */
+.media-container.view-grid { 
+  display: grid; 
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); 
+  gap: 20px; 
+}
+
+.media-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  position: relative;
+  contain: paint layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: 200px 320px;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.media-card:hover { 
+  border-color: var(--accent); 
+  background-color: var(--bg-card-hover);
+}
+
+.media-card.is-dragging,
+.media-list-row.is-dragging,
+.media-poster-card.is-dragging {
+  opacity: 0.45 !important;
+  transform: scale(0.96) !important;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 14px var(--accent-subtle-hover);
+}
+
+.wishlist-ribbon {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(14, 14, 18, 0.88);
+  border: 1px solid var(--wishlist-gold);
+  color: var(--wishlist-gold);
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+}
+
+.cover-wrapper { 
+  width: 100%; 
+  aspect-ratio: 2 / 3; 
+  overflow: hidden; 
+  position: relative; 
+  background-color: rgba(0, 0, 0, 0.4); 
+}
+
+.media-card.type-music .cover-wrapper { 
+  aspect-ratio: 1 / 1; 
+}
+
+.card-cover { 
+  width: 100%; 
+  height: 100%; 
+  object-fit: cover; 
+  object-position: top center; 
+  display: block; 
+}
+
+.card-placeholder-fallback {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, rgba(28, 28, 36, 0.85) 0%, rgba(15, 15, 20, 0.85) 100%);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  gap: 10px;
+  color: var(--text-muted);
+  user-select: none;
+  box-sizing: border-box;
+}
+
+[data-theme="light"] .card-placeholder-fallback {
+  background: linear-gradient(145deg, rgba(240, 240, 244, 0.90) 0%, rgba(226, 226, 232, 0.90) 100%);
+}
+
+.card-placeholder-fallback .lucide {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.card-placeholder-fallback span {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-body { 
+  padding: 12px; 
+  display: flex; 
+  flex-direction: column; 
+  gap: 6px; 
+  flex: 1; 
+}
+
+.card-title { 
+  font-size: 0.88rem; 
+  font-weight: 600; 
+  line-height: 1.2; 
+}
+
+.card-creator { 
+  font-size: 0.74rem; 
+  color: var(--text-muted); 
+}
+
+.card-tags { 
+  display: flex; 
+  flex-wrap: wrap; 
+  gap: 4px; 
+  margin-top: auto; 
+  padding-top: 8px; 
+}
+
+.tag-badge {
+  font-size: 0.65rem;
+  background-color: rgba(0, 0, 0, 0.25);
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.tag-badge:hover { 
+  background-color: var(--accent); 
+  color: var(--accent-fg); 
+  border-color: var(--accent); 
+}
+
+.card-actions { 
+  display: flex; 
+  align-items: center; 
+  justify-content: space-between; 
+  gap: 8px; 
+  margin-top: 8px; 
+  padding-top: 8px; 
+  border-top: 1px solid var(--border-color); 
+}
+
+.btn-edit-cover { 
+  flex: 1; 
+  background: rgba(255, 255, 255, 0.06); 
+  border: 1px solid var(--border-color); 
+  color: var(--text-muted); 
+  font-size: 0.68rem; 
+  padding: 4px 6px; 
+  border-radius: 4px; 
+  cursor: pointer; 
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-edit-cover:hover { 
+  background: var(--accent); 
+  color: var(--accent-fg); 
+}
+
+.btn-status-toggle {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.btn-status-toggle .lucide { 
+  width: 13px; 
+  height: 13px; 
+}
+
+.btn-status-toggle:hover { 
+  background: var(--bg-card-hover);
+  border-color: currentColor;
+}
+
+.btn-status-toggle.status-todo { 
+  color: var(--status-todo); 
+  border-color: rgba(239, 68, 68, 0.4); 
+}
+
+.btn-status-toggle.status-in_progress { 
+  color: var(--status-progress); 
+  border-color: rgba(234, 179, 8, 0.4); 
+}
+
+.btn-status-toggle.status-completed { 
+  color: var(--status-done); 
+  border-color: rgba(34, 197, 94, 0.4); 
+}
+
+.btn-delete-item {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: var(--status-todo);
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-delete-item .lucide { 
+  width: 12px; 
+  height: 12px; 
+}
+
+.btn-delete-item:hover { 
+  background: var(--status-todo); 
+  color: #fff; 
+}
+
+/* ============================================================================
+   1.2 MURO DE PORTADAS LETTERBOXD (MEDIO & COMPACTO MASIVO / 0.0% GPU)
+   ============================================================================ */
+.media-container.view-poster-medium {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.media-container.view-poster-massive {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
+.media-poster-card {
+  align-self: start;
+  height: fit-content;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  contain: paint layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: 136px 204px;
+  user-select: none;
+}
+
+.media-poster-card.type-music {
+  contain-intrinsic-size: 136px 136px;
+}
+
+.media-poster-card.mode-poster-massive {
+  contain-intrinsic-size: 92px 138px;
+  border-radius: 4px;
+}
+
+.media-poster-card.mode-poster-massive.type-music {
+  contain-intrinsic-size: 92px 92px;
+}
+
+.media-poster-card:hover {
+  border-color: var(--accent);
+}
+
+.poster-cover-wrap {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  position: relative;
+  background-color: rgba(0, 0, 0, 0.4);
+  display: block;
+}
+
+.media-poster-card.type-music .poster-cover-wrap {
+  aspect-ratio: 1 / 1;
+}
+
+.poster-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.poster-placeholder-fallback {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(145deg, rgba(28, 28, 36, 0.90) 0%, rgba(15, 15, 20, 0.90) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  gap: 6px;
+  color: var(--text-muted);
+  box-sizing: border-box;
+}
+
+[data-theme="light"] .poster-placeholder-fallback {
+  background: linear-gradient(145deg, rgba(240, 240, 244, 0.92) 0%, rgba(226, 226, 232, 0.92) 100%);
+}
+
+.poster-placeholder-fallback .lucide {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+  opacity: 0.85;
+}
+
+.poster-placeholder-fallback span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.poster-wishlist-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  background: rgba(14, 14, 18, 0.85);
+  border: 1px solid var(--wishlist-gold);
+  color: var(--wishlist-gold);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.poster-wishlist-badge .lucide {
+  width: 11px;
+  height: 11px;
+}
+
+/* ============================================================================
+   1.3 VISTA LISTA COMPACTA
+   ============================================================================ */
+.media-container.view-list { 
+  display: flex; 
+  flex-direction: column; 
+  gap: 8px; 
+}
+
+.media-list-row {
+  display: grid;
+  grid-template-columns: 46px 2fr 1.5fr 70px 100px 90px 1.5fr 90px;
+  align-items: center;
+  gap: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  contain: paint layout;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+
+.media-list-row:hover { 
+  background: var(--bg-card-hover); 
+  border-color: var(--accent); 
+}
+
+.list-thumb { 
+  width: 44px; 
+  height: 58px; 
+  object-fit: cover; 
+  border-radius: 4px; 
+  background: #111; 
+  display: block;
+}
+
+.list-thumb-placeholder {
+  width: 44px;
+  height: 58px;
+  background: linear-gradient(145deg, rgba(28, 28, 36, 0.85) 0%, rgba(15, 15, 20, 0.85) 100%);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .list-thumb-placeholder {
+  background: linear-gradient(145deg, rgba(240, 240, 244, 0.90) 0%, rgba(226, 226, 232, 0.90) 100%);
+}
+
+.list-thumb-placeholder .lucide { 
+  width: 20px; 
+  height: 20px; 
+}
+
+.list-title { 
+  font-size: 0.85rem; 
+  font-weight: 600; 
+  display: flex; 
+  align-items: center; 
+  gap: 6px; 
+}
+
+.list-creator, .list-country, .list-year { 
+  font-size: 0.78rem; 
+  color: var(--text-muted); 
+  font-weight: 500; 
+}
+
+.list-stars { 
+  color: var(--star-gold); 
+  font-size: 0.78rem; 
+}
+
+.list-tags { 
+  display: flex; 
+  flex-wrap: wrap; 
+  gap: 4px; 
+  overflow: hidden; 
+}
