@@ -3,7 +3,7 @@
   <p><b>Tu biblioteca personal, local-first, para Literatura, Cine y Música.</b></p>
 
   <!-- Badges (Puedes cambiar los enlaces a los de tu repo) -->
-  <img src="https://img.shields.io/badge/Tauri-2.0-blue?style=for-the-badge&logo=tauri" alt="Tauri" />
+  <img src="https://img.shields.io/badge/Tauri-2.0-blue?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri" />
   <img src="https://img.shields.io/badge/Vanilla_JS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="Vanilla JS" />
   <img src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust" alt="Rust" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
