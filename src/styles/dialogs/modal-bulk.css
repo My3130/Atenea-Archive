@@ -206,6 +206,10 @@
   background: rgba(245, 158, 11, 0.08); 
 }
 
+.bulk-staging-table tbody tr.is-different-edition {
+  background: var(--accent-subtle);
+}
+
 .bulk-staging-table td {
   padding: 6px 8px;
   vertical-align: middle;
@@ -256,6 +260,12 @@
   background: rgba(245, 158, 11, 0.18);
   color: var(--star-gold);
   border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.dup-badge-pill.edition {
+  background: var(--accent-subtle);
+  color: var(--text-main);
+  border: 1px solid var(--border-focus);
 }
 
 .btn-bulk-remove-row {

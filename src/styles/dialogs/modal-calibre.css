@@ -169,20 +169,69 @@ dialog.modal-xl {
   text-overflow: ellipsis; 
 }
 
+.calibre-dup-badge,
+.calibre-edition-badge {
+  display: inline-block;
+  max-width: 100%;
+  width: fit-content;
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+
+.calibre-dup-badge.is-same,
+.calibre-edition-badge.is-same {
+  border-color: var(--border-focus);
+  color: var(--text-muted);
+}
+
+.calibre-dup-badge.is-diff,
+.calibre-edition-badge.is-diff {
+  background: var(--accent-subtle);
+  border-color: var(--border-focus);
+  color: var(--text-main);
+}
+
 .calibre-row-year { 
   width: 65px; 
   font-size: 0.78rem; 
   color: var(--text-muted); 
   text-align: center; 
+  flex-shrink: 0;
 }
 
 .calibre-row-publisher { 
   flex: 1.6; 
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.75rem; 
   color: var(--text-muted); 
-  white-space: nowrap; 
-  overflow: hidden; 
-  text-overflow: ellipsis; 
+}
+
+.calibre-publisher-name {
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calibre-source-badge {
+  flex-shrink: 0;
+  font-size: 0.62rem;
+  padding: 1px 6px;
+  opacity: 0.85;
 }
 
 .calibre-preview-col {

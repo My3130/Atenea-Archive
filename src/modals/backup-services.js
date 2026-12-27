@@ -13,7 +13,7 @@ import {
   customCollections,
   saveCustomCollections,
   showToast, 
-  isItemDuplicate, 
+  classifyDuplicate, 
   canonicalizeCountry,
   canonicalizeTags,
   compressCoverBlob,
@@ -25,6 +25,13 @@ import { downloadBlob, parseCSVLine } from './utils.js';
 const IDB_NAME = 'AteneaVaultDB';
 const IDB_VERSION = 2;
 const STORE_COVERS = 'cover_assets';
+
+function shouldSkipRestoredItem(item, targetLibrary) {
+  if (!item) return true;
+  const hasSameId = Boolean(item.id) && targetLibrary.some(existing => String(existing.id) === String(item.id));
+  if (hasSameId) return true;
+  return classifyDuplicate(item, targetLibrary).status === 'same_edition';
+}
 
 /**
  * Abre de forma segura el almacén de carátulas en IndexedDB.
@@ -300,9 +307,10 @@ export function initBackupEvents() {
       let skippedDuplicates = 0;
 
       parsedItems.forEach(item => {
-        if (isItemDuplicate(item, library)) {
+        if (shouldSkipRestoredItem(item, library)) {
           skippedDuplicates++;
         } else {
+          if (!item.id) item.id = crypto.randomUUID();
           if (item.country) item.country = canonicalizeCountry(item.country);
           if (item.tags) item.tags = canonicalizeTags(item.tags);
           library.push(item);
@@ -442,13 +450,33 @@ ${item.userNotes || 'Sin notas registradas.'}
 
       const citeKey = `${cleanAuthorKey}${item.releaseYear || 'sf'}`;
       const creator = item.details?.author || item.details?.director || item.details?.artist || item.creator || 'Unknown';
+      const pub = item.details?.publisher || item.details?.studio || item.publisher || '';
+      const isbn = (item.details?.isbn && item.details.isbn !== '--') ? item.details.isbn : '';
+      const edition = item.details?.editionNumber || '';
+      const editionYear = item.details?.editionYear || '';
+      const format = item.details?.format || '';
+      const series = item.details?.collectionSeries || '';
       
       if (item.type === 'book') {
-        bibtexStr += `@book{${citeKey},\n  title = {${item.title}},\n  author = {${creator}},\n  year = {${item.releaseYear || ''}},\n  publisher = {${item.details?.publisher || ''}},\n  note = {${item.userNotes || ''}}\n}\n\n`;
+        bibtexStr += `@book{${citeKey},\n  title = {${item.title}},\n  author = {${creator}},\n  year = {${item.releaseYear || ''}},\n  publisher = {${pub}}`;
+        if (series) bibtexStr += `,\n  series = {${series}}`;
+        if (isbn) bibtexStr += `,\n  isbn = {${isbn}}`;
+        if (edition) bibtexStr += `,\n  edition = {${edition}}`;
+        if (editionYear) bibtexStr += `,\n  editionyear = {${editionYear}}`;
+        if (format) bibtexStr += `,\n  format = {${format}}`;
+        bibtexStr += `,\n  note = {${item.userNotes || ''}}\n}\n\n`;
       } else if (item.type === 'movie') {
-        bibtexStr += `@misc{${citeKey},\n  title = {${item.title}},\n  director = {${creator}},\n  year = {${item.releaseYear || ''}},\n  howpublished = {Film}\n}\n\n`;
+        bibtexStr += `@misc{${citeKey},\n  title = {${item.title}},\n  director = {${creator}},\n  year = {${item.releaseYear || ''}},\n  howpublished = {Film}`;
+        if (pub) bibtexStr += `,\n  publisher = {${pub}}`;
+        if (edition || format) bibtexStr += `,\n  edition = {${edition || format}}`;
+        if (format) bibtexStr += `,\n  format = {${format}}`;
+        bibtexStr += `\n}\n\n`;
       } else {
-        bibtexStr += `@misc{${citeKey},\n  title = {${item.title}},\n  author = {${creator}},\n  year = {${item.releaseYear || ''}},\n  howpublished = {Audio/Album}\n}\n\n`;
+        bibtexStr += `@misc{${citeKey},\n  title = {${item.title}},\n  author = {${creator}},\n  year = {${item.releaseYear || ''}},\n  howpublished = {Audio/Album}`;
+        if (pub) bibtexStr += `,\n  publisher = {${pub}}`;
+        if (format) bibtexStr += `,\n  format = {${format}}`;
+        if (editionYear) bibtexStr += `,\n  editionyear = {${editionYear}}`;
+        bibtexStr += `\n}\n\n`;
       }
     });
 
@@ -479,23 +507,23 @@ ${item.userNotes || 'Sin notas registradas.'}
         const author = getField('author') || getField('director') || getField('artist');
         const year = parseInt(getField('year'), 10) || new Date().getFullYear();
         const publisher = getField('publisher');
+        const isbn = getField('isbn');
+        const edition = getField('edition') || getField('editionnumber');
+        const editionYear = parseInt(getField('editionyear'), 10) || null;
+        const format = getField('format');
+        const series = getField('series');
+        const howpublished = getField('howpublished');
+        const note = getField('note');
 
         if (title) {
-          const candidate = {
-            type: publisher ? 'book' : 'movie',
-            title,
-            creator: author,
-            releaseYear: year
-          };
-
-          if (isItemDuplicate(candidate, library)) {
-            skippedDuplicates++;
-            return;
-          }
+          let detectedType = 'book';
+          if (/audio|album|music/i.test(howpublished)) detectedType = 'music';
+          else if (/film/i.test(howpublished)) detectedType = 'movie';
+          else detectedType = (publisher || isbn) ? 'book' : 'movie';
 
           const newItem = {
             id: crypto.randomUUID(),
-            type: candidate.type,
+            type: detectedType,
             title,
             originalTitle: '',
             status: 'completed',
@@ -505,17 +533,30 @@ ${item.userNotes || 'Sin notas registradas.'}
             country: 'Internacional',
             tags: ['Zotero'],
             creator: author,
+            publisher: publisher || '',
             details: { 
-              author: candidate.type === 'book' ? author : '',
-              director: candidate.type === 'movie' ? author : '',
-              publisher: publisher || '' 
+              author: detectedType === 'book' ? author : '',
+              director: detectedType === 'movie' ? author : '',
+              artist: detectedType === 'music' ? author : '',
+              publisher: publisher || '',
+              studio: detectedType === 'movie' ? (publisher || '') : '',
+              isbn: isbn || '--',
+              editionNumber: edition || '',
+              editionYear,
+              format: format || '',
+              collectionSeries: series || ''
             },
             userRating: 0,
-            userNotes: '',
+            userNotes: note || '',
             dateStarted: '',
             dateFinished: new Date().toISOString().split('T')[0],
             createdAt: new Date().toISOString().split('T')[0]
           };
+
+          if (shouldSkipRestoredItem(newItem, library)) {
+            skippedDuplicates++;
+            return;
+          }
 
           library.push(newItem);
           newlyImported.push(newItem);
@@ -540,13 +581,19 @@ ${item.userNotes || 'Sin notas registradas.'}
   document.getElementById('btn-export-csv')?.addEventListener('click', () => {
     if (library.length === 0) return showToast('Tu biblioteca está vacía.', 'error');
 
-    const headers = ['id', 'type', 'title', 'creator', 'country', 'releaseYear', 'status', 'isWishlist', 'userRating', 'dateStarted', 'dateFinished', 'tags', 'coverUrl', 'userNotes'];
+    const headers = ['id', 'type', 'title', 'creator', 'country', 'releaseYear', 'status', 'isWishlist', 'userRating', 'dateStarted', 'dateFinished', 'tags', 'coverUrl', 'userNotes', 'publisher', 'isbn', 'editionNumber', 'editionYear', 'format', 'collectionSeries'];
     const csvRows = [headers.join(',')];
     const escapeCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
     library.forEach(i => {
       const creator = i.details?.author || i.details?.director || i.details?.artist || i.creator || '';
       const tagsStr = (i.tags || []).join(';');
+      const publisher = i.details?.publisher || i.details?.studio || i.publisher || '';
+      const isbn = (i.details?.isbn && i.details.isbn !== '--') ? i.details.isbn : '';
+      const editionNumber = i.details?.editionNumber || '';
+      const editionYear = i.details?.editionYear || '';
+      const format = i.details?.format || '';
+      const collectionSeries = i.details?.collectionSeries || '';
       const row = [
         escapeCSV(i.id),
         escapeCSV(i.type),
@@ -561,7 +608,13 @@ ${item.userNotes || 'Sin notas registradas.'}
         escapeCSV(i.dateFinished || ''),
         escapeCSV(tagsStr),
         escapeCSV(i.coverUrl || ''),
-        escapeCSV(i.userNotes || '')
+        escapeCSV(i.userNotes || ''),
+        escapeCSV(publisher),
+        escapeCSV(isbn),
+        escapeCSV(editionNumber),
+        escapeCSV(editionYear),
+        escapeCSV(format),
+        escapeCSV(collectionSeries)
       ];
       csvRows.push(row.join(','));
     });
@@ -590,6 +643,7 @@ ${item.userNotes || 'Sin notas registradas.'}
         const cols = parseCSVLine(line);
         if (cols.length >= 3) {
           const cleanCol = (c) => (c || '').replace(/^"|"$/g, '').trim();
+          const rowId = cleanCol(cols[0]) || crypto.randomUUID();
           const type = cleanCol(cols[1]) || 'book';
           const title = cleanCol(cols[2]) || 'Sin Título';
           const creator = cleanCol(cols[3]) || '';
@@ -604,15 +658,15 @@ ${item.userNotes || 'Sin notas registradas.'}
           const tags = canonicalizeTags(rawTags);
           const coverUrl = cleanCol(cols[12]) || '';
           const notes = cleanCol(cols[13]) || '';
-
-          const candidate = { type, title, creator, releaseYear: year };
-          if (isItemDuplicate(candidate, library)) {
-            skippedDuplicates++;
-            continue;
-          }
+          const publisher = cols.length > 14 ? cleanCol(cols[14]) : '';
+          const isbn = cols.length > 15 ? cleanCol(cols[15]) : '';
+          const editionNumber = cols.length > 16 ? cleanCol(cols[16]) : '';
+          const editionYear = cols.length > 17 ? (parseInt(cleanCol(cols[17]), 10) || null) : null;
+          const format = cols.length > 18 ? cleanCol(cols[18]) : '';
+          const collectionSeries = cols.length > 19 ? cleanCol(cols[19]) : '';
 
           const item = {
-            id: crypto.randomUUID(),
+            id: rowId,
             type,
             title,
             originalTitle: '',
@@ -623,10 +677,18 @@ ${item.userNotes || 'Sin notas registradas.'}
             country,
             tags,
             creator,
+            publisher,
             details: {
               author: type === 'book' ? creator : '',
               director: type === 'movie' ? creator : '',
-              artist: type === 'music' ? creator : ''
+              artist: type === 'music' ? creator : '',
+              publisher,
+              studio: type === 'movie' ? publisher : '',
+              isbn: isbn || '--',
+              editionNumber,
+              editionYear,
+              format,
+              collectionSeries
             },
             userRating: rating,
             userNotes: notes,
@@ -634,6 +696,11 @@ ${item.userNotes || 'Sin notas registradas.'}
             dateFinished,
             createdAt: new Date().toISOString().split('T')[0]
           };
+
+          if (shouldSkipRestoredItem(item, library)) {
+            skippedDuplicates++;
+            continue;
+          }
 
           library.push(item);
           newlyImported.push(item);
@@ -677,9 +744,10 @@ ${item.userNotes || 'Sin notas registradas.'}
           const newlyImported = [];
 
           parsed.forEach(item => {
-            if (isItemDuplicate(item, library)) {
+            if (shouldSkipRestoredItem(item, library)) {
               skippedDuplicates++;
             } else {
+              if (!item.id) item.id = crypto.randomUUID();
               if (item.country) item.country = canonicalizeCountry(item.country);
               if (item.tags) item.tags = canonicalizeTags(item.tags);
               library.push(item);

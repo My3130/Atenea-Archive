@@ -38,21 +38,21 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: 'Atenea v__VERSION__'
+          releaseName: 'Atenea Archive v__VERSION__'
           releaseBody: |
-            ## 🏛️ Atenea v0.3.3 — Árbol Celestial Vivo y Arquitectura Modular
+            ## 🏛️ Atenea Archive v0.3.4 — Soporte Real de Ediciones y Detección Inteligente de Duplicados
 
-            Atenea **v0.3.3** Versión centrada en dar movimiento contemplativo de bajo consumo al **Árbol Celestial 3D** y consolidar una arquitectura interna limpia y modular en Vanilla JS y CSS.
+            Versión orientada a la catalogación curatorial precisa: protege frente a duplicados accidentales mientras permite registrar y distinguir múltiples ediciones, editoriales o formatos de una misma obra.
 
-            ### 🌲 Árbol Celestial 3D con Giro Cósmico Inteligente
-            - **Rotación orbital de bajo consumo (~30 FPS):** Giro suave y continuo independiente de los Hz del monitor (idéntica velocidad en pantallas de 60 Hz y 144 Hz sin disparar la GPU en reposo).
-            - **Pausa automática inteligente:** Se detiene al instante al posar el cursor sobre una estrella/constelación para facilitar la lectura, al arrastrar o hacer zoom manualmente (reanudándose tras un breve reposo) y al ocultar o minimizar la ventana.
-            - **Control manual en pantalla:** Nuevo botón discreto **Pausar Giro / Reanudar Giro** junto a *Apagar Visor 3D* para congelar la escena en cualquier momento.
-            - **Limpieza determinista:** Cancelación completa de bucles, listeners y temporizadores al apagar el visor o cambiar de pestaña.
-            
-            ### 🧩 Refactorización Modular Interna
-            - **Código y estilos desacoplados:** Reorganizados `views.css`, `views.js`, `api.js` y `state.js` en submódulos cohesivos por dominio (`src/styles/views/`, `src/views/`, `src/api/`, `src/state/`) mediante barriles compatibles y grafo de dependencias sin ciclos, manteniendo intactos el rendimiento de la v0.3.2 y el modo 100% offline.
+            ### 📚 Ediciones Múltiples y Control de Duplicados
+            - **Detección en dos niveles (`Obra vs. Edición`):** Distingue entre un duplicado accidental de la misma edición (`same_edition`) y otra edición/editorial/formato/ISBN distinto de una obra ya existente (`different_edition`).
+            - **Confirmación curatorial unificada (`#edition-confirm-modal`):** En **Catálogo Rápido** y **Alta Manual**, en lugar de bloquear en seco, muestra lo que ya tienes guardado en tu colección con sus datos editados, permite añadir nuevas ediciones o confirmar copias extra de forma consciente, e incluye campos rápidos opcionales para etiquetar editorial o formato al vuelo.
+            - **Insignias y visibilidad mejorada en Catálogo Rápido:** Señala en los resultados qué ediciones ya posees frente a nuevas ediciones disponibles, corrigiendo además el fallback erróneo de género como estudio en OMDb y el recorte visual de badges largos.
+            - **Asistente IA e Ingesta Masiva:** El chat IA ofrece botones inline para añadir ediciones nuevas o forzadas sin bloqueos rígidos, y la tabla previa de Ingesta Masiva diferencia entre `⚠️ Misma edición` y `✦ Otra edición`.
 
-            *Actualización recomendada para todos los usuarios. Descarga el instalador (.exe o .msi) correspondiente a tu sistema.*
+            ### 🗂️ Ficha Técnica, Buscador y Respaldos
+            - **Nuevos campos opcionales de edición:** Añadidos **Colección Editorial / Serie** en Libros (`details.collectionSeries`), **Edición / Formato** en Cine (junto con `imdbId`), y **Sello / Formato / Año de edición** en Música.
+            - **Búsqueda enriquecida:** El buscador principal ahora indexa también ISBN, número/tipo de edición, año de edición, formato, traductor y colección editorial.
+            - **Backups seguros multi-edición:** La restauración de bóvedas `.atenea`, `.json`, `.csv` y `.bib` evita duplicar copias idénticas (`id` o misma edición) pero conserva y restaura correctamente múltiples ediciones de una misma obra.
           releaseDraft: true
           prerelease: false

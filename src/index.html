@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atenea</title>
+  <title>Atenea Archive</title>
   <link rel="stylesheet" href="./styles.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -429,7 +429,7 @@
       <div class="welcome-hero-icon">
         <i data-lucide="sparkles"></i>
       </div>
-      <h3>Bienvenido a Atenea</h3>
+      <h3>Bienvenido a Atenea Archive</h3>
       <p style="font-size:0.82rem; color:var(--text-muted); margin: 6px 0 16px 0; text-align:center;">
         Tu centro cultural y biblioteca personal. ¿Cómo deseas llamar a tu espacio?
       </p>
@@ -635,8 +635,22 @@
             <!-- MÚSICA -->
             <div id="extended-content-music" class="extended-section hidden">
               <div class="extended-header">
-                <h4><i data-lucide="disc"></i> Lista de Canciones (Tracklist)</h4>
+                <h4><i data-lucide="disc"></i> Edición & Lista de Canciones</h4>
                 <span id="music-track-count" class="badge-pill">0 pistas</span>
+              </div>
+              <div class="book-edit-grid">
+                <div class="form-row">
+                  <label class="input-sublabel">💿 Sello / Discográfica:</label>
+                  <input type="text" id="music-edit-publisher" placeholder="Ej: 4AD, Blue Note, Columbia..." />
+                </div>
+                <div class="form-row">
+                  <label class="input-sublabel">📀 Formato:</label>
+                  <input type="text" id="music-edit-format" placeholder="Ej: Vinilo LP, CD, Digital FLAC..." />
+                </div>
+                <div class="form-row">
+                  <label class="input-sublabel">📅 Año de esta Edición:</label>
+                  <input type="number" id="music-edit-edition-year" placeholder="Ej: 2024" />
+                </div>
               </div>
               <div class="tracklist-container" id="detail-tracklist-container">
                 <p class="empty-hint">No hay canciones registradas.</p>
@@ -658,6 +672,10 @@
                 <div class="form-row">
                   <label class="input-sublabel">🏢 Estudio / Productora:</label>
                   <input type="text" id="movie-edit-studio" placeholder="Ej: DreamWorks, Paramount..." />
+                </div>
+                <div class="form-row">
+                  <label class="input-sublabel">💿 Edición / Formato:</label>
+                  <input type="text" id="movie-edit-edition" placeholder="Ej: Director's Cut, 4K Criterion, Blu-ray..." />
                 </div>
                 <div class="form-row">
                   <label class="input-sublabel">⏱️ Duración (minutos):</label>
@@ -721,6 +739,11 @@
                 <div class="form-row">
                   <label class="input-sublabel">🗣️ Idioma de la Edición:</label>
                   <input type="text" id="book-edit-language" placeholder="Ej: Español, Italiano, Inglés..." />
+                </div>
+
+                <div class="form-row">
+                  <label class="input-sublabel">📚 Colección Editorial / Serie:</label>
+                  <input type="text" id="book-edit-collection" placeholder="Ej: Letras Hispánicas, Austral, Colección Hetzel..." />
                 </div>
               </div>
 
@@ -919,6 +942,10 @@ O bien pega un bloque JSON [ { ... } ]"></textarea>
           <div><label>País:</label><input type="text" id="manual-country" /></div>
           <div><label>Año:</label><input type="number" id="manual-year" /></div>
         </div>
+        <div class="form-grid-2">
+          <div><label>Editorial / Sello (opcional):</label><input type="text" id="manual-publisher" placeholder="Ej: Cátedra, 4AD, A24..." /></div>
+          <div><label>Edición / Formato (opcional):</label><input type="text" id="manual-edition" placeholder="Ej: Ed. Crítica, Vinilo, 4K..." /></div>
+        </div>
         <div class="form-row"><label>Estado:</label>
           <select id="manual-status">
             <option value="todo">Por empezar</option>
@@ -991,7 +1018,7 @@ O bien pega un bloque JSON [ { ... } ]"></textarea>
 
           <!-- SECCIÓN: ACTUALIZACIONES DEL SISTEMA CON LECTURA DINÁMICA -->
           <div class="settings-section-card" style="margin-top:14px;">
-            <h4><i data-lucide="refresh-cw"></i> Actualizaciones de Atenea</h4>
+            <h4><i data-lucide="refresh-cw"></i> Actualizaciones de Atenea Archive</h4>
             <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:12px;">
               Comprueba si hay nuevas versiones, mejoras de rendimiento o novedades disponibles en GitHub.
             </p>
@@ -1294,6 +1321,51 @@ O bien pega un bloque JSON [ { ... } ]"></textarea>
         <button type="button" id="btn-confirm-create-collection" class="btn-primary">
           <i data-lucide="plus"></i> Crear Colección
         </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 12. MODAL CONFIRMACIÓN CURATORIAL DE EDICIÓN / DUPLICADO -->
+  <dialog id="edition-confirm-modal" class="modal modal-md">
+    <div class="modal-box edition-confirm-box">
+      <button type="button" class="modal-close-x" id="btn-close-edition-confirm">✕</button>
+      <div class="edition-confirm-header">
+        <div class="edition-confirm-icon" id="edition-confirm-icon">
+          <i data-lucide="layers"></i>
+        </div>
+        <div>
+          <h3 id="edition-confirm-title">Confirmar Edición</h3>
+          <p id="edition-confirm-subtitle">Ya existe una obra coincidente en tu biblioteca.</p>
+        </div>
+      </div>
+
+      <div id="edition-confirm-warning" class="edition-confirm-warning hidden"></div>
+
+      <div class="edition-confirm-compare">
+        <div class="edition-compare-card">
+          <span class="edition-compare-label">Ya tienes en tu colección</span>
+          <div id="edition-confirm-existing" class="edition-compare-value"></div>
+        </div>
+        <div class="edition-compare-card">
+          <span class="edition-compare-label">Por añadir ahora</span>
+          <div id="edition-confirm-incoming" class="edition-compare-value"></div>
+        </div>
+      </div>
+
+      <div class="edition-confirm-inputs">
+        <div class="form-row">
+          <label for="edition-confirm-publisher">Editorial / Sello / Estudio (opcional):</label>
+          <input type="text" id="edition-confirm-publisher" placeholder="Ej: Cátedra, 4AD, Criterion..." />
+        </div>
+        <div class="form-row">
+          <label for="edition-confirm-edition">Edición / Formato (opcional):</label>
+          <input type="text" id="edition-confirm-edition" placeholder="Ej: Ed. Crítica, Vinilo LP, 4K..." />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel-edition-confirm" class="btn-secondary">Cancelar</button>
+        <button type="button" id="btn-accept-edition-confirm" class="btn-primary">Añadir nueva edición</button>
       </div>
     </div>
   </dialog>

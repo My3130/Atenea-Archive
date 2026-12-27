@@ -69,6 +69,7 @@ function commitDetailChanges(silent = true) {
     const editPages = parseInt(document.getElementById('book-edit-pages')?.value, 10);
     const editIsbn = document.getElementById('book-edit-isbn')?.value.trim();
     const editLang = document.getElementById('book-edit-language')?.value.trim();
+    const editCollectionSeries = document.getElementById('book-edit-collection')?.value.trim();
     const editSynopsis = document.getElementById('book-edit-synopsis')?.value.trim();
 
     currentDetailItem.details.publisher = editPublisher || currentDetailItem.details.publisher || '';
@@ -79,6 +80,7 @@ function commitDetailChanges(silent = true) {
     currentDetailItem.details.pageCount = (!isNaN(editPages) && editPages > 0) ? editPages : null;
     currentDetailItem.details.isbn = editIsbn || '--';
     currentDetailItem.details.language = normalizeLanguage(editLang || 'Español');
+    currentDetailItem.details.collectionSeries = editCollectionSeries || '';
     
     if (editSynopsis !== undefined) {
       currentDetailItem.synopsis = editSynopsis;
@@ -87,6 +89,7 @@ function commitDetailChanges(silent = true) {
   } else if (currentDetailItem.type === 'movie') {
     const editDirector = document.getElementById('movie-edit-director')?.value.trim();
     const editStudio = document.getElementById('movie-edit-studio')?.value.trim();
+    const editMovieEdition = document.getElementById('movie-edit-edition')?.value.trim();
     const editRuntime = parseInt(document.getElementById('movie-edit-runtime')?.value, 10);
     const editVote = document.getElementById('movie-edit-vote')?.value.trim();
     const editCast = document.getElementById('movie-edit-cast')?.value.trim();
@@ -95,6 +98,10 @@ function commitDetailChanges(silent = true) {
     currentDetailItem.details.director = editDirector || newCreator;
     currentDetailItem.creator = currentDetailItem.details.director;
     currentDetailItem.details.studio = editStudio || '';
+    currentDetailItem.details.publisher = editStudio || '';
+    currentDetailItem.publisher = editStudio || '';
+    currentDetailItem.details.editionNumber = editMovieEdition || '';
+    currentDetailItem.details.format = editMovieEdition || '';
     currentDetailItem.details.runtime = (!isNaN(editRuntime) && editRuntime > 0) ? editRuntime : null;
     currentDetailItem.details.voteAverage = editVote || '';
     currentDetailItem.details.cast = editCast ? editCast.split(',').map(a => a.trim()).filter(Boolean) : [];
@@ -104,8 +111,16 @@ function commitDetailChanges(silent = true) {
       currentDetailItem.details.synopsis = editSynopsis;
     }
   } else if (currentDetailItem.type === 'music') {
+    const editMusicPublisher = document.getElementById('music-edit-publisher')?.value.trim();
+    const editMusicFormat = document.getElementById('music-edit-format')?.value.trim();
+    const editMusicEditionYear = parseInt(document.getElementById('music-edit-edition-year')?.value, 10);
+
     currentDetailItem.details.artist = newCreator;
     currentDetailItem.creator = newCreator;
+    currentDetailItem.details.publisher = editMusicPublisher || '';
+    currentDetailItem.publisher = currentDetailItem.details.publisher;
+    currentDetailItem.details.format = editMusicFormat || '';
+    currentDetailItem.details.editionYear = !isNaN(editMusicEditionYear) ? editMusicEditionYear : null;
   }
 
   const detailCustomLinkInput = document.getElementById('detail-custom-link');
@@ -316,6 +331,18 @@ function renderTracklist(tracks) {
   container.replaceChildren(fragment);
 }
 
+function renderMusicExtended(item) {
+  const publisherInput = document.getElementById('music-edit-publisher');
+  const formatInput = document.getElementById('music-edit-format');
+  const editionYearInput = document.getElementById('music-edit-edition-year');
+
+  if (publisherInput) publisherInput.value = item.details?.publisher || item.publisher || '';
+  if (formatInput) formatInput.value = item.details?.format || '';
+  if (editionYearInput) editionYearInput.value = item.details?.editionYear || '';
+
+  renderTracklist(item.details?.tracklist || []);
+}
+
 /**
  * Carga campos extendidos de películas.
  * @param {object} item 
@@ -324,6 +351,7 @@ function renderMovieExtended(item) {
   const runtimeBadge = document.getElementById('movie-runtime-badge');
   const directorInput = document.getElementById('movie-edit-director');
   const studioInput = document.getElementById('movie-edit-studio');
+  const editionInput = document.getElementById('movie-edit-edition');
   const runtimeInput = document.getElementById('movie-edit-runtime');
   const voteInput = document.getElementById('movie-edit-vote');
   const castInput = document.getElementById('movie-edit-cast');
@@ -333,7 +361,13 @@ function renderMovieExtended(item) {
   if (runtimeBadge) runtimeBadge.textContent = runtimeVal ? `${runtimeVal} min` : '-- min';
 
   if (directorInput) directorInput.value = item.details?.director || item.creator || '';
-  if (studioInput) studioInput.value = item.details?.studio || '';
+  if (studioInput) {
+    const studioVal = (item.details?.studio && item.details.studio !== 'Estudio Cinematográfico')
+      ? item.details.studio
+      : (item.details?.publisher || item.details?.studio || '');
+    studioInput.value = studioVal;
+  }
+  if (editionInput) editionInput.value = item.details?.editionNumber || item.details?.format || '';
   if (runtimeInput) runtimeInput.value = runtimeVal || '';
   if (voteInput) voteInput.value = item.details?.voteAverage || '';
   if (castInput) castInput.value = (item.details?.cast || []).join(', ');
@@ -353,6 +387,7 @@ function renderBookExtended(item) {
   const pagesInput = document.getElementById('book-edit-pages');
   const isbnInput = document.getElementById('book-edit-isbn');
   const langInput = document.getElementById('book-edit-language');
+  const collectionInput = document.getElementById('book-edit-collection');
   const synopsisTextarea = document.getElementById('book-edit-synopsis');
 
   const pageCount = item.details?.pageCount || null;
@@ -365,6 +400,7 @@ function renderBookExtended(item) {
   if (pagesInput) pagesInput.value = pageCount || '';
   if (isbnInput) isbnInput.value = (item.details?.isbn && item.details.isbn !== '--') ? item.details.isbn : '';
   if (langInput) langInput.value = normalizeLanguage(item.details?.language || 'Español');
+  if (collectionInput) collectionInput.value = item.details?.collectionSeries || '';
   if (synopsisTextarea) synopsisTextarea.value = item.synopsis || item.details?.synopsis || '';
 }
 
@@ -456,9 +492,9 @@ export function openDetailModal(id) {
   extendedContentBook?.classList.add('hidden');
 
   if (item.type === 'music') {
-    if (detailExtendedTabLabel) detailExtendedTabLabel.textContent = 'Canciones / Pistas';
+    if (detailExtendedTabLabel) detailExtendedTabLabel.textContent = 'Edición & Pistas';
     extendedContentMusic?.classList.remove('hidden');
-    renderTracklist(item.details?.tracklist || []);
+    renderMusicExtended(item);
   } else if (item.type === 'movie') {
     if (detailExtendedTabLabel) detailExtendedTabLabel.textContent = 'Reparto & Ficha';
     extendedContentMovie?.classList.remove('hidden');

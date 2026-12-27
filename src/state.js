@@ -55,6 +55,8 @@ export {
 export {
   getItemFingerprint,
   isItemDuplicate,
+  classifyDuplicate,
+  cleanEditionValue,
   canonicalizeTag,
   canonicalizeTags,
   canonicalizeCountry,

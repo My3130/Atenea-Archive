@@ -449,7 +449,7 @@ export async function searchPublicMetadata(type, query, creator = '', publisher 
                 title: d.Title || m.Title,
                 creator: director,
                 releaseYear: year,
-                publisher: d.Production && d.Production !== 'N/A' ? d.Production : (d.Genre || 'Cine'),
+                publisher: d.Production && d.Production !== 'N/A' ? d.Production : '',
                 country: canonicalizeCountry(rawCountry),
                 coverUrl: poster,
                 synopsis: d.Plot && d.Plot !== 'N/A' ? d.Plot : 'Sin sinopsis disponible.',
@@ -460,6 +460,7 @@ export async function searchPublicMetadata(type, query, creator = '', publisher 
                 userNotes: '',
                 details: {
                   director: director,
+                  imdbId: d.imdbID || m.imdbID || '',
                   runtime: runtimeNum,
                   voteAverage: d.imdbRating && d.imdbRating !== 'N/A' ? d.imdbRating : null,
                   cast: cast,
@@ -564,6 +565,8 @@ export async function searchPublicMetadata(type, query, creator = '', publisher 
             const mbTags = (rel.tags || []).map(t => (typeof t === 'string' ? t : (t.name || '')));
             const mbGenres = (rel.genres || []).map(g => (typeof g === 'string' ? g : (g.name || '')));
             const rawMbTags = [...mbGenres, ...mbTags];
+            const mbFormat = rel.media?.[0]?.format || 'Álbum';
+            const mbLabel = rel['label-info-list']?.[0]?.label?.name || rel['label-info']?.[0]?.label?.name || 'Sello discográfico';
 
             hits.push({
               type: 'music',
@@ -571,7 +574,7 @@ export async function searchPublicMetadata(type, query, creator = '', publisher 
               title: rel.title || cleanQ,
               creator: artist,
               releaseYear: year || new Date().getFullYear(),
-              publisher: rel['label-info-list']?.[0]?.label?.name || 'Sello discográfico',
+              publisher: mbLabel,
               country: canonicalizeCountry(rel.country || 'Internacional'),
               coverUrl: coverUrl,
               synopsis: `Álbum registrado en MusicBrainz. Pistas: ${trackCount}.`,
@@ -582,7 +585,7 @@ export async function searchPublicMetadata(type, query, creator = '', publisher 
               userNotes: '',
               details: {
                 artist: artist,
-                format: 'Álbum',
+                format: mbFormat,
                 mbid: rel.id,
                 tracklist: []
               }

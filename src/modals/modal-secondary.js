@@ -12,7 +12,7 @@ import {
   refreshLucide, 
   showToast, 
   canonicalizeCountry, 
-  isItemDuplicate,
+  classifyDuplicate,
   deleteCachedCover,
   cacheCoverLocally
 } from '../state.js';
@@ -20,6 +20,7 @@ import { renderActiveView } from '../views.js';
 import { fetchAutomaticCover } from '../api.js';
 import { escapeHtml, MONTH_NAMES } from './utils.js';
 import { openDetailModal } from './modal-detail.js';
+import { openEditionConfirmModal } from './edition-confirm.js';
 import { updateAppTitle, VAULT_NAME_STORAGE } from './modal-settings.js';
 
 let itemToEditCoverId = null;
@@ -237,14 +238,51 @@ export function initSecondaryModalEvents() {
       const creator = document.getElementById('manual-creator').value.trim();
       const country = canonicalizeCountry(document.getElementById('manual-country').value.trim());
       const year = parseInt(document.getElementById('manual-year').value, 10) || new Date().getFullYear();
+      const manualPublisher = document.getElementById('manual-publisher')?.value.trim() || '';
+      const manualEdition = document.getElementById('manual-edition')?.value.trim() || '';
       const status = document.getElementById('manual-status').value;
       const isWishlist = document.getElementById('manual-is-wishlist').checked;
       const tags = document.getElementById('manual-tags').value.split(',').map(t => t.trim()).filter(Boolean);
       let coverUrl = document.getElementById('manual-cover').value.trim();
 
-      const candidate = { type, title, creator, releaseYear: year, country };
-      if (isItemDuplicate(candidate, library)) {
-        return showToast(`«${title}» ya existe en tu biblioteca.`, 'error');
+      const candidate = {
+        type,
+        title,
+        creator,
+        releaseYear: year,
+        country,
+        publisher: manualPublisher,
+        details: {
+          author: type === 'book' ? creator : '',
+          director: type === 'movie' ? creator : '',
+          artist: type === 'music' ? creator : '',
+          publisher: manualPublisher,
+          studio: type === 'movie' ? manualPublisher : '',
+          editionNumber: type !== 'music' ? manualEdition : '',
+          format: (type === 'music' || type === 'movie') ? manualEdition : ''
+        }
+      };
+
+      const dupCheck = classifyDuplicate(candidate, library);
+      if (dupCheck.status === 'different_edition' || dupCheck.status === 'same_edition') {
+        const decision = await openEditionConfirmModal({ candidate, dupResult: dupCheck });
+        if (!decision.confirmed) return;
+
+        if (decision.publisher) {
+          candidate.publisher = decision.publisher;
+          candidate.details.publisher = decision.publisher;
+          if (type === 'movie') candidate.details.studio = decision.publisher;
+        }
+        if (decision.edition) {
+          if (type === 'music') {
+            candidate.details.format = decision.edition;
+          } else if (type === 'movie') {
+            candidate.details.editionNumber = decision.edition;
+            candidate.details.format = decision.edition;
+          } else {
+            candidate.details.editionNumber = decision.edition;
+          }
+        }
       }
 
       const newItem = {
@@ -258,11 +296,9 @@ export function initSecondaryModalEvents() {
         releaseYear: year,
         country,
         tags,
-        details: {
-          author: type === 'book' ? creator : '',
-          director: type === 'movie' ? creator : '',
-          artist: type === 'music' ? creator : ''
-        },
+        creator,
+        publisher: candidate.publisher,
+        details: candidate.details,
         userRating: 0,
         userNotes: '',
         dateStarted: '',

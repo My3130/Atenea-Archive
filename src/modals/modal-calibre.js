@@ -10,7 +10,7 @@
 import { 
   library, 
   saveLibrary, 
-  isItemDuplicate, 
+  classifyDuplicate, 
   refreshLucide, 
   showToast, 
   API_KEY_STORAGE, 
@@ -19,6 +19,7 @@ import {
 } from '../state.js';
 import { renderActiveView } from '../views.js';
 import { enrichBookMetadataWithAi, fetchAlbumTracklist } from '../api.js';
+import { openEditionConfirmModal } from './edition-confirm.js';
 import { escapeHtml } from './utils.js';
 
 let calibreSearchResults = [];
@@ -168,7 +169,15 @@ export function openCalibreResultsModal(query, results) {
     row.dataset.index = index;
 
     const coverSrc = item.coverUrl || '';
-    const sourceLabel = item.source ? `<span class="badge-pill" style="font-size:0.62rem; padding:1px 6px; margin-left:6px; opacity:0.85;">${escapeHtml(item.source)}</span>` : '';
+    const sourceLabel = item.source ? `<span class="badge-pill calibre-source-badge">${escapeHtml(item.source)}</span>` : '';
+    const dupCheck = classifyDuplicate(item, library);
+    let dupBadgeHtml = '';
+    if (dupCheck.status === 'same_edition') {
+      dupBadgeHtml = `<span class="calibre-dup-badge calibre-edition-badge is-same">Ya en colección</span>`;
+    } else if (dupCheck.status === 'different_edition') {
+      const safeSummary = escapeHtml(dupCheck.existingSummary);
+      dupBadgeHtml = `<span class="calibre-dup-badge calibre-edition-badge is-diff" title="Otra edición · Ya tienes: ${safeSummary}">Otra edición · Ya tienes: ${safeSummary}</span>`;
+    }
 
     row.innerHTML = `
       <span class="calibre-row-num">${index + 1}</span>
@@ -176,9 +185,13 @@ export function openCalibreResultsModal(query, results) {
       <div class="calibre-row-info">
         <span class="calibre-row-title">${escapeHtml(item.title)}</span>
         <span class="calibre-row-creator">${escapeHtml(item.creator)}</span>
+        ${dupBadgeHtml}
       </div>
       <span class="calibre-row-year">${escapeHtml(String(item.releaseYear || '-'))}</span>
-      <span class="calibre-row-publisher">${escapeHtml(item.publisher || '-')}${sourceLabel}</span>
+      <div class="calibre-row-publisher">
+        <span class="calibre-publisher-name" title="${escapeHtml(item.publisher || '-')}">${escapeHtml(item.publisher || '-')}</span>
+        ${sourceLabel}
+      </div>
     `;
 
     fragment.appendChild(row);
@@ -216,8 +229,33 @@ export function initCalibreModalEvents() {
     const selectedItem = calibreSearchResults[selectedCalibreIndex];
     if (!selectedItem) return;
 
-    if (isItemDuplicate(selectedItem, library)) {
-      return showToast(`«${selectedItem.title}» ya existe en tu colección.`, 'error');
+    const itemToImport = {
+      ...selectedItem,
+      details: { ...(selectedItem.details || {}) }
+    };
+
+    const dupCheck = classifyDuplicate(itemToImport, library);
+    if (dupCheck.status === 'different_edition' || dupCheck.status === 'same_edition') {
+      const decision = await openEditionConfirmModal({ candidate: itemToImport, dupResult: dupCheck });
+      if (!decision.confirmed) return;
+
+      if (decision.publisher) {
+        itemToImport.publisher = decision.publisher;
+        itemToImport.details.publisher = decision.publisher;
+        if (itemToImport.type === 'movie') {
+          itemToImport.details.studio = decision.publisher;
+        }
+      }
+      if (decision.edition) {
+        if (itemToImport.type === 'music') {
+          itemToImport.details.format = decision.edition;
+        } else if (itemToImport.type === 'movie') {
+          itemToImport.details.editionNumber = decision.edition;
+          itemToImport.details.format = decision.edition;
+        } else {
+          itemToImport.details.editionNumber = decision.edition;
+        }
+      }
     }
 
     const originalBtnContent = btnImport.innerHTML;
@@ -226,11 +264,10 @@ export function initCalibreModalEvents() {
     refreshLucide();
 
     try {
-      if (selectedItem.type === 'music' && (!selectedItem.details?.tracklist || selectedItem.details.tracklist.length === 0)) {
-        const tracks = await fetchAlbumTracklist(selectedItem);
+      if (itemToImport.type === 'music' && (!itemToImport.details?.tracklist || itemToImport.details.tracklist.length === 0)) {
+        const tracks = await fetchAlbumTracklist(itemToImport);
         if (tracks && tracks.length > 0) {
-          if (!selectedItem.details) selectedItem.details = {};
-          selectedItem.details.tracklist = tracks;
+          itemToImport.details.tracklist = tracks;
         }
       }
     } catch (e) {
@@ -241,7 +278,7 @@ export function initCalibreModalEvents() {
     }
 
     const newItem = {
-      ...selectedItem,
+      ...itemToImport,
       id: crypto.randomUUID(),
       status: 'todo',
       dateStarted: new Date().toISOString().split('T')[0],
@@ -251,10 +288,10 @@ export function initCalibreModalEvents() {
 
     if (!newItem.details) newItem.details = {};
 
-    if (selectedItem.details?.editionYear) {
-      newItem.details.editionYear = selectedItem.details.editionYear;
-    } else if (selectedItem.releaseYear) {
-      newItem.details.editionYear = selectedItem.releaseYear;
+    if (itemToImport.details?.editionYear) {
+      newItem.details.editionYear = itemToImport.details.editionYear;
+    } else if (itemToImport.releaseYear) {
+      newItem.details.editionYear = itemToImport.releaseYear;
     }
 
     library.unshift(newItem);

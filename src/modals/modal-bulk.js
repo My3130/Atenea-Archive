@@ -8,7 +8,7 @@
 import { 
   library, 
   saveLibrary, 
-  isItemDuplicate, 
+  classifyDuplicate, 
   refreshLucide, 
   showToast, 
   canonicalizeCountry 
@@ -56,11 +56,17 @@ function parseBulkInputText(rawText = '') {
         return parsed.map(item => {
           const type = item.type || 'movie';
           const creator = item.creator || item.director || item.author || item.artist || '';
+          const publisher = item.publisher || item.details?.publisher || item.details?.studio || '';
+          const editionNumber = item.editionNumber || item.details?.editionNumber || '';
+          const editionYear = parseInt(item.editionYear || item.details?.editionYear, 10) || null;
+          const format = item.format || item.details?.format || '';
+          const isbn = item.isbn || item.details?.isbn || '';
           return {
             id: crypto.randomUUID(),
             type: type,
             title: item.title || 'Sin Título',
             creator: creator,
+            publisher,
             releaseYear: parseInt(item.releaseYear, 10) || new Date().getFullYear(),
             country: canonicalizeCountry(item.country || 'Internacional'),
             tags: Array.isArray(item.tags) ? item.tags : (item.tags ? [item.tags] : ['Colección']),
@@ -72,9 +78,16 @@ function parseBulkInputText(rawText = '') {
             details: {
               director: type === 'movie' ? creator : '',
               author: type === 'book' ? creator : '',
-              artist: type === 'music' ? creator : ''
+              artist: type === 'music' ? creator : '',
+              publisher,
+              studio: type === 'movie' ? publisher : '',
+              editionNumber,
+              editionYear,
+              format,
+              isbn: isbn || '--'
             },
-            selected: true
+            selected: true,
+            forceDuplicate: false
           };
         });
       }
@@ -194,13 +207,18 @@ function renderBulkStagingTable() {
   `;
 
   bulkStagingItems.forEach((item, idx) => {
-    const isDup = isItemDuplicate(item, library);
-    const dupBadge = isDup 
-      ? `<span class="dup-badge-pill warning" title="Ya existe una obra idéntica en tu biblioteca">⚠️ Existe</span>` 
-      : `<span class="dup-badge-pill new">✨ Nueva</span>`;
+    const dupCheck = classifyDuplicate(item, library);
+    const isSame = dupCheck.status === 'same_edition';
+    const isDiff = dupCheck.status === 'different_edition';
+    const rowClass = isSame ? 'is-duplicate' : (isDiff ? 'is-different-edition' : '');
+    const dupBadge = isSame
+      ? `<span class="dup-badge-pill warning" title="Ya tienes: ${escapeHtml(dupCheck.existingSummary)}">⚠️ Misma edición</span>`
+      : (isDiff
+        ? `<span class="dup-badge-pill edition" title="Ya tienes: ${escapeHtml(dupCheck.existingSummary)}">✦ Otra edición</span>`
+        : `<span class="dup-badge-pill new">✨ Nueva</span>`);
 
     tableHtml += `
-      <tr class="bulk-row ${isDup ? 'is-duplicate' : ''}" data-idx="${idx}">
+      <tr class="bulk-row ${rowClass}" data-idx="${idx}">
         <td style="text-align:center;">
           <input type="checkbox" class="bulk-row-check" data-idx="${idx}" ${item.selected ? 'checked' : ''} />
         </td>
@@ -268,6 +286,14 @@ export function initBulkModalEvents() {
     });
   });
 
+  function applyBulkDefaultSelection(items) {
+    items.forEach(item => {
+      const status = classifyDuplicate(item, library).status;
+      item.selected = status !== 'same_edition';
+      item.forceDuplicate = false;
+    });
+  }
+
   bulkJsonFileInput?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -277,6 +303,7 @@ export function initBulkModalEvents() {
       const rawText = event.target.result;
       if (bulkTextInput) bulkTextInput.value = rawText;
       bulkStagingItems = parseBulkInputText(rawText);
+      applyBulkDefaultSelection(bulkStagingItems);
       renderBulkStagingTable();
       if (bulkStagingItems.length > 0) {
         showToast(`Se cargaron ${bulkStagingItems.length} obra(s) del JSON.`);
@@ -293,6 +320,7 @@ export function initBulkModalEvents() {
     if (!rawText.trim()) return showToast('Pega texto o un JSON antes de analizar.', 'error');
 
     bulkStagingItems = parseBulkInputText(rawText);
+    applyBulkDefaultSelection(bulkStagingItems);
     renderBulkStagingTable();
 
     if (bulkStagingItems.length > 0) {
@@ -309,14 +337,20 @@ export function initBulkModalEvents() {
     stagingTableWrap.addEventListener('change', (e) => {
       if (e.target.id === 'bulk-toggle-all') {
         const checked = e.target.checked;
-        bulkStagingItems.forEach(i => i.selected = checked);
+        bulkStagingItems.forEach(i => {
+          i.selected = checked;
+          if (!checked) i.forceDuplicate = false;
+        });
         renderBulkStagingTable();
         return;
       }
       if (e.target.classList.contains('bulk-row-check')) {
         const idx = parseInt(e.target.dataset.idx, 10);
         if (bulkStagingItems[idx]) {
-          bulkStagingItems[idx].selected = e.target.checked;
+          const checked = e.target.checked;
+          bulkStagingItems[idx].selected = checked;
+          const dupStatus = classifyDuplicate(bulkStagingItems[idx], library).status;
+          bulkStagingItems[idx].forceDuplicate = checked && dupStatus === 'same_edition';
           renderBulkStagingTable();
         }
         return;
@@ -373,12 +407,14 @@ export function initBulkModalEvents() {
     const itemsNeedingCovers = [];
 
     toImport.forEach(item => {
-      if (isItemDuplicate(item, library)) {
+      const dupStatus = classifyDuplicate(item, library).status;
+      if (dupStatus === 'same_edition' && !item.forceDuplicate) {
         skippedDuplicates++;
         return;
       }
 
       const creator = item.creator || '';
+      const existingDetails = item.details || {};
       const newItem = {
         id: crypto.randomUUID(),
         type: item.type,
@@ -391,7 +427,9 @@ export function initBulkModalEvents() {
         country: canonicalizeCountry(item.country),
         tags: item.tags || [],
         creator: creator,
+        publisher: item.publisher || existingDetails.publisher || '',
         details: {
+          ...existingDetails,
           director: item.type === 'movie' ? creator : '',
           author: item.type === 'book' ? creator : '',
           artist: item.type === 'music' ? creator : ''

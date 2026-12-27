@@ -113,8 +113,14 @@ function matchesSmartSearch(query, item) {
   const year = String(item.releaseYear || '');
   const tags = (item.tags || []).join(' ');
   const notes = item.userNotes || '';
+  const isbn = (item.details?.isbn && item.details.isbn !== '--') ? item.details.isbn : '';
+  const editionNumber = item.details?.editionNumber || '';
+  const editionYear = item.details?.editionYear ? String(item.details.editionYear) : '';
+  const format = item.details?.format || '';
+  const translator = item.details?.translator || '';
+  const collectionSeries = item.details?.collectionSeries || '';
 
-  const targetText = `${item.title || ''} ${creator} ${item.country || ''} ${publisher} ${year} ${tags} ${notes}`;
+  const targetText = `${item.title || ''} ${creator} ${item.country || ''} ${publisher} ${year} ${tags} ${notes} ${isbn} ${editionNumber} ${editionYear} ${format} ${translator} ${collectionSeries}`;
   const normTarget = normalizeSearch(targetText);
   const targetWords = normTarget.split(/[\s,.;:()\[\]\-_/]+/).filter(Boolean);
 

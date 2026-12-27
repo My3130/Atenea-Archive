@@ -17,7 +17,7 @@ import {
   applyBackgroundTheme, 
   addCustomCollection, 
   showToast, 
-  isItemDuplicate, 
+  classifyDuplicate, 
   sanitizeLibraryData, 
   initAteneaVault, 
   cacheCoverLocally,
@@ -407,6 +407,19 @@ function appendMessage(text, sender = 'ai') {
   refreshLucide();
 }
 
+async function insertChatCatalogItem(resItem) {
+  resItem.id = crypto.randomUUID();
+  if (!resItem.createdAt) resItem.createdAt = new Date().toISOString().split('T')[0];
+  if (!resItem.coverUrl) resItem.coverUrl = await fetchAutomaticCover(resItem);
+
+  if (resItem.coverUrl) {
+    cacheCoverLocally(resItem.id, resItem.coverUrl);
+  }
+
+  library.unshift(resItem);
+  saveLibrary(renderActiveView);
+}
+
 chatForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (isAiResponding) return;
@@ -439,29 +452,47 @@ chatForm?.addEventListener('submit', async (e) => {
 
     if (result.action === 'CATALOG' && result.item) {
       const resItem = result.item;
+      const dupCheck = classifyDuplicate(resItem, library);
 
-      if (isItemDuplicate(resItem, library)) {
-        appendMessage(`⚠️ La obra <strong>«${escapeHtml(resItem.title)}»</strong> ya existe en tu biblioteca.`, 'ai');
-        showToast(`«${resItem.title}» ya está en tu colección.`, 'info');
+      if (dupCheck.status === 'none') {
+        await insertChatCatalogItem(resItem);
+        const safeTitle = escapeHtml(resItem.title);
+        const safeReply = escapeHtml(result.replyMessage || '');
+        appendMessage(`✅ <strong>${safeTitle}</strong> añadido con éxito.<br><small>${safeReply}</small>`, 'ai');
+        showToast(`«${resItem.title}» agregado a tu biblioteca.`);
         return;
       }
 
-      // Generación garantizada de UUID único independiente
-      resItem.id = crypto.randomUUID();
-      if (!resItem.createdAt) resItem.createdAt = new Date().toISOString().split('T')[0];
-      if (!resItem.coverUrl) resItem.coverUrl = await fetchAutomaticCover(resItem);
-
-      if (resItem.coverUrl) {
-        cacheCoverLocally(resItem.id, resItem.coverUrl);
-      }
-
-      library.unshift(resItem);
-      saveLibrary(renderActiveView);
-
+      const isDiff = dupCheck.status === 'different_edition';
       const safeTitle = escapeHtml(resItem.title);
-      const safeReply = escapeHtml(result.replyMessage || '');
-      appendMessage(`✅ <strong>${safeTitle}</strong> añadido con éxito.<br><small>${safeReply}</small>`, 'ai');
-      showToast(`«${resItem.title}» agregado a tu biblioteca.`);
+      const safeSummary = escapeHtml(dupCheck.existingSummary || 'En colección');
+      const btnLabel = isDiff ? 'Añadir esta edición' : 'Añadir de todos modos';
+      const noticeTitle = isDiff
+        ? `✦ Detectada otra edición de <strong>«${safeTitle}»</strong>`
+        : `⚠️ <strong>«${safeTitle}»</strong> podría ser la misma edición que ya tienes`;
+
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'message ai-msg';
+      msgDiv.innerHTML = `
+        <div>${noticeTitle}</div>
+        <small style="display:block; margin-top:4px; color:var(--text-muted);">Ya tienes: ${safeSummary}</small>
+        <div class="chat-inline-actions">
+          <button type="button" class="btn-chat-inline-add ${isDiff ? '' : 'is-secondary'}">${escapeHtml(btnLabel)}</button>
+        </div>
+      `;
+
+      const actionBtn = msgDiv.querySelector('.btn-chat-inline-add');
+      actionBtn?.addEventListener('click', async () => {
+        actionBtn.disabled = true;
+        actionBtn.textContent = 'Añadiendo...';
+        await insertChatCatalogItem(resItem);
+        actionBtn.textContent = 'Añadido ✓';
+        showToast(`«${resItem.title}» agregado a tu biblioteca.`);
+      });
+
+      chatMessages?.appendChild(msgDiv);
+      if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
+      refreshLucide();
     } else {
       appendMessage(escapeHtml(result.replyMessage || ''), 'ai');
     }

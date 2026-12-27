@@ -45,6 +45,195 @@ export function isItemDuplicate(candidateItem, targetList = getDefaultLibrary())
   return targetList.some(existing => getItemFingerprint(existing) === candidateFp);
 }
 
+const GENERIC_EDITION_PLACEHOLDERS = new Set([
+  '',
+  '--',
+  'n/a',
+  'na',
+  'sin datos',
+  'editorial independiente',
+  'album',
+  'estudio cinematografico',
+  'sello discografico',
+  'discografica',
+  'editorial',
+  'desconocido',
+  'autor desconocido'
+]);
+
+function normalizeEditionText(val) {
+  return String(val ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+export function cleanEditionValue(val) {
+  if (val === null || val === undefined) return '';
+  const raw = String(val).trim();
+  const norm = normalizeEditionText(raw);
+  if (!norm || GENERIC_EDITION_PLACEHOLDERS.has(norm)) return '';
+  return raw;
+}
+
+function comparableEditionKey(val) {
+  const cleaned = cleanEditionValue(val);
+  if (!cleaned) return '';
+  return normalizeEditionText(cleaned).replace(/[^a-z0-9]/g, '');
+}
+
+function cleanEditionYear(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const num = parseInt(String(val).trim(), 10);
+  return (!isNaN(num) && num > 0) ? num : null;
+}
+
+function extractEditionMetadata(item = {}) {
+  const details = item.details || {};
+  const type = item.type || 'book';
+
+  let publisher = '';
+  if (type === 'movie') {
+    const studioVal = cleanEditionValue(details.studio);
+    const detailPubVal = cleanEditionValue(details.publisher);
+    const topPubVal = cleanEditionValue(details.studio) === '' && normalizeEditionText(details.studio) === 'estudio cinematografico'
+      ? ''
+      : cleanEditionValue(item.publisher);
+    publisher = studioVal || detailPubVal || topPubVal;
+  } else {
+    publisher = cleanEditionValue(details.publisher) || cleanEditionValue(item.publisher) || cleanEditionValue(details.studio);
+  }
+
+  return {
+    publisher,
+    collectionSeries: cleanEditionValue(details.collectionSeries),
+    isbn: cleanEditionValue(details.isbn),
+    editionYear: cleanEditionYear(details.editionYear),
+    editionNumber: cleanEditionValue(details.editionNumber || details.edition),
+    format: cleanEditionValue(details.format),
+    translator: cleanEditionValue(details.translator),
+    discogsId: cleanEditionValue(details.discogsId),
+    mbid: cleanEditionValue(details.mbid),
+    imdbId: cleanEditionValue(details.imdbId)
+  };
+}
+
+function isPositiveDifferentEdition(candidateItem, existingItem) {
+  const type = candidateItem?.type || existingItem?.type || 'book';
+  const cand = extractEditionMetadata(candidateItem);
+  const ex = extractEditionMetadata(existingItem);
+
+  const isbnA = comparableEditionKey(cand.isbn);
+  const isbnB = comparableEditionKey(ex.isbn);
+  const edNumA = comparableEditionKey(cand.editionNumber);
+  const edNumB = comparableEditionKey(ex.editionNumber);
+  const fmtA = comparableEditionKey(cand.format);
+  const fmtB = comparableEditionKey(ex.format);
+  const edOrFmtA = edNumA || fmtA;
+  const edOrFmtB = edNumB || fmtB;
+
+  const colA = comparableEditionKey(cand.collectionSeries);
+  const colB = comparableEditionKey(ex.collectionSeries);
+
+  if (isbnA && isbnB) {
+    if (isbnA !== isbnB) return true;
+    if (edNumA && edNumB && edNumA !== edNumB) return true;
+    if (fmtA && fmtB && fmtA !== fmtB) return true;
+    if (colA && colB && colA !== colB) return true;
+    return false;
+  }
+
+  const pubA = comparableEditionKey(cand.publisher);
+  const pubB = comparableEditionKey(ex.publisher);
+  if (pubA && pubB && pubA !== pubB) return true;
+
+  if (colA && colB && colA !== colB) return true;
+
+  if (cand.editionYear && ex.editionYear && cand.editionYear !== ex.editionYear) return true;
+
+  if (edNumA && edNumB && edNumA !== edNumB) return true;
+  if (fmtA && fmtB && fmtA !== fmtB) return true;
+  if (edOrFmtA && edOrFmtB && edOrFmtA !== edOrFmtB) return true;
+
+  const transA = comparableEditionKey(cand.translator);
+  const transB = comparableEditionKey(ex.translator);
+  if (transA && transB && transA !== transB) return true;
+
+  if (type === 'music') {
+    const samePubAndFmt = (pubA && pubB && pubA === pubB) && (fmtA && fmtB && fmtA === fmtB);
+    if (!samePubAndFmt) {
+      const discogsA = comparableEditionKey(cand.discogsId);
+      const discogsB = comparableEditionKey(ex.discogsId);
+      if (discogsA && discogsB && discogsA !== discogsB) return true;
+
+      const mbidA = comparableEditionKey(cand.mbid);
+      const mbidB = comparableEditionKey(ex.mbid);
+      if (mbidA && mbidB && mbidA !== mbidB) return true;
+    }
+  }
+
+  return false;
+}
+
+function buildExistingEditionSummary(item) {
+  const meta = extractEditionMetadata(item);
+  const parts = [];
+  if (meta.publisher) parts.push(meta.publisher);
+  if (meta.collectionSeries) parts.push(meta.collectionSeries);
+
+  const edLabel = meta.editionNumber && meta.format && comparableEditionKey(meta.editionNumber) !== comparableEditionKey(meta.format)
+    ? `${meta.editionNumber} · ${meta.format}`
+    : (meta.editionNumber || meta.format);
+  if (edLabel) parts.push(edLabel);
+  if (meta.editionYear) parts.push(`ed. ${meta.editionYear}`);
+  if (meta.translator) parts.push(`Trad. ${meta.translator}`);
+  if (meta.isbn) parts.push(`ISBN ${meta.isbn}`);
+
+  if (parts.length > 0) return parts.join(' · ');
+  const yearStr = item.releaseYear ? ` (${item.releaseYear})` : '';
+  return `${item.title || 'En colección'}${yearStr}`;
+}
+
+/**
+ * Clasifica si un candidato coincide con una obra existente y si representa
+ * la misma edición ('same_edition') o una edición distinta ('different_edition').
+ * @param {object} candidateItem
+ * @param {Array<object>} targetList
+ * @returns {{ status: 'none'|'different_edition'|'same_edition', matches: Array<object>, existingSummary: string }}
+ */
+export function classifyDuplicate(candidateItem, targetList = getDefaultLibrary()) {
+  if (!candidateItem || !Array.isArray(targetList) || targetList.length === 0) {
+    return { status: 'none', matches: [], existingSummary: '' };
+  }
+
+  const candidateFp = getItemFingerprint(candidateItem);
+  const matches = targetList.filter(existing => getItemFingerprint(existing) === candidateFp);
+
+  if (matches.length === 0) {
+    return { status: 'none', matches: [], existingSummary: '' };
+  }
+
+  const summaries = [];
+  const seenSummaries = new Set();
+  matches.forEach(m => {
+    const summary = buildExistingEditionSummary(m);
+    if (summary && !seenSummaries.has(summary)) {
+      seenSummaries.add(summary);
+      summaries.push(summary);
+    }
+  });
+  const existingSummary = summaries.join(' | ');
+
+  const allDifferent = matches.every(existing => isPositiveDifferentEdition(candidateItem, existing));
+  return {
+    status: allDifferent ? 'different_edition' : 'same_edition',
+    matches,
+    existingSummary
+  };
+}
+
 // ============================================================================
 // 2. TAXONOMÍA CANÓNICA DE GÉNEROS Y ETIQUETAS
 // ============================================================================
