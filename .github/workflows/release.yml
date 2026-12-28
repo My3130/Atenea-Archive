@@ -40,19 +40,20 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: 'Atenea Archive v__VERSION__'
           releaseBody: |
-            ## 🏛️ Atenea Archive v0.3.4 — Soporte Real de Ediciones y Detección Inteligente de Duplicados
+            ## 🏛️ Atenea Archive v0.3.5 — El Salón del Anuario, Carruseles 3D y Reproductor iTunes
+          
+            Actualización centrada en transformar el **Anuario Cultural** en una experiencia espacial interactiva disponible todo el año, incorporando vista diurna/nocturna, previews musicales integrados y corrección definitiva del scroll en Biblioteca.
 
-            Versión orientada a la catalogación curatorial precisa: protege frente a duplicados accidentales mientras permite registrar y distinguir múltiples ediciones, editoriales o formatos de una misma obra.
+            ### 🕯️ Salón Cultural 2.5D (Nocturno y Diurno)
+            - **Habitación interactiva en 16:9:** Explora tus obras destacadas (`≥ 4.5 ★`) integradas en la **Pared de Cine** (3 marcos), la **Estantería Editorial** (hasta 16 libros por baldas) y el **Tocadiscos Nocturno**, con cursor nativo de pluma estilográfica (`0%` GPU en reposo) y botón **Skip → Ver Resumen**.
+            - **Modo Claro y Modo Oscuro automáticos:** Alterna dinámicamente entre **Salón Nocturno** y **Salón Diurno** al cambiar el tema de la app (incluyendo `Ctrl+Shift+T`).
+            - **Disponible todo el año (`Todo el Archivo`):** Añadida la opción *Todo el Archivo* en el selector del Salón y del Resumen para recorrer toda tu biblioteca culminada en cualquier época, además de un cuadro editorial centrado entre el **31 de diciembre y el 15 de enero** cuando existan obras completadas ese ciclo.
 
-            ### 📚 Ediciones Múltiples y Control de Duplicados
-            - **Detección en dos niveles (`Obra vs. Edición`):** Distingue entre un duplicado accidental de la misma edición (`same_edition`) y otra edición/editorial/formato/ISBN distinto de una obra ya existente (`different_edition`).
-            - **Confirmación curatorial unificada (`#edition-confirm-modal`):** En **Catálogo Rápido** y **Alta Manual**, en lugar de bloquear en seco, muestra lo que ya tienes guardado en tu colección con sus datos editados, permite añadir nuevas ediciones o confirmar copias extra de forma consciente, e incluye campos rápidos opcionales para etiquetar editorial o formato al vuelo.
-            - **Insignias y visibilidad mejorada en Catálogo Rápido:** Señala en los resultados qué ediciones ya posees frente a nuevas ediciones disponibles, corrigiendo además el fallback erróneo de género como estudio en OMDb y el recorte visual de badges largos.
-            - **Asistente IA e Ingesta Masiva:** El chat IA ofrece botones inline para añadir ediciones nuevas o forzadas sin bloqueos rígidos, y la tabla previa de Ingesta Masiva diferencia entre `⚠️ Misma edición` y `✦ Otra edición`.
+            ### 🎞️ Carruseles CSS 3D y Reproductor iTunes (30s)
+            - **3 Carruseles CSS 3D (Cine, Libros y Vinilos):** Navegación por rueda del ratón, teclado (`←` / `→`), botones y **arrastre horizontal con clic**, con ventana deslizante de 7 elementos, criterio unificado `≥ 4.5 ★` (conmutador a *Todas del año*) y apertura directa de ficha técnica.
+            - **Reproductor de previews iTunes en el Tocadiscos:** Barra minimalista bajo el disco central con pistas de 30s obtenidas de forma segura desde el backend Rust (sin CORS y con `media-src` restringido estrictamente a los servidores de audio de Apple), barra de progreso, volumen, cambio de pista y giro del vinilo mientras suena.
 
-            ### 🗂️ Ficha Técnica, Buscador y Respaldos
-            - **Nuevos campos opcionales de edición:** Añadidos **Colección Editorial / Serie** en Libros (`details.collectionSeries`), **Edición / Formato** en Cine (junto con `imdbId`), y **Sello / Formato / Año de edición** en Música.
-            - **Búsqueda enriquecida:** El buscador principal ahora indexa también ISBN, número/tipo de edición, año de edición, formato, traductor y colección editorial.
-            - **Backups seguros multi-edición:** La restauración de bóvedas `.atenea`, `.json`, `.csv` y `.bib` evita duplicar copias idénticas (`id` o misma edición) pero conserva y restaura correctamente múltiples ediciones de una misma obra.
+            ### ⚡ Correcciones
+            - **Scroll estable en Biblioteca (`collection.js` / `collection.css`):** Corregido el salto al centro de la lista al cambiar el estado de una obra (tanto desde la tarjeta como dentro de `#detail-modal`) mediante anclaje por tarjeta visible, `overflow-anchor: none` y `contain-intrinsic-size: auto 440px`.  
           releaseDraft: true
           prerelease: false
