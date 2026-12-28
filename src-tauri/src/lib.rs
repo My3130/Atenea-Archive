@@ -219,6 +219,147 @@ async fn search_google_books(
 }
 
 // ----------------------------------------------------------------------------
+// 3B. BÚSQUEDA SEGURA DE PREVIEWS DE 30S EN ITUNES (SIN CORS Y CON VALIDACIÓN)
+// ----------------------------------------------------------------------------
+fn is_allowed_itunes_audio_url(url: &str) -> bool {
+    if let Some(rest) = url.strip_prefix("https://") {
+        let host = rest.split('/').next().unwrap_or("").to_lowercase();
+        return host == "audio-ssl.itunes.apple.com" || host.ends_with(".mzstatic.com");
+    }
+    false
+}
+
+fn extract_itunes_tracks(items: &[serde_json::Value]) -> Vec<serde_json::Value> {
+    let mut out = Vec::new();
+    for item in items {
+        let kind = item.get("wrapperType").and_then(|v| v.as_str()).unwrap_or("");
+        if kind != "track" {
+            continue;
+        }
+        let preview = item.get("previewUrl").and_then(|v| v.as_str()).unwrap_or("");
+        if !is_allowed_itunes_audio_url(preview) {
+            continue;
+        }
+        let track_name = item.get("trackName").and_then(|v| v.as_str()).unwrap_or("Pista");
+        let artist_name = item.get("artistName").and_then(|v| v.as_str()).unwrap_or("");
+        let track_num = item.get("trackNumber").and_then(|v| v.as_u64()).unwrap_or((out.len() + 1) as u64);
+        out.push(serde_json::json!({
+            "trackNumber": track_num,
+            "trackName": track_name,
+            "artistName": artist_name,
+            "previewUrl": preview
+        }));
+    }
+    out
+}
+
+#[tauri::command]
+async fn fetch_itunes_album_previews(
+    album_title: String,
+    artist: Option<String>,
+) -> Result<String, String> {
+    let clean_album = album_title.trim();
+    if clean_album.is_empty() {
+        return Ok("[]".to_string());
+    }
+    let clean_artist = artist.as_deref().unwrap_or("").trim();
+    let term = if clean_artist.is_empty() {
+        clean_album.to_string()
+    } else {
+        format!("{} {}", clean_artist, clean_album)
+    };
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .user_agent("AteneaArchive/0.3 (contacto@atenea.local)")
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    // 1. Buscar álbum coincidente
+    let album_resp = client
+        .get("https://itunes.apple.com/search")
+        .query(&[
+            ("term", term.as_str()),
+            ("entity", "album"),
+            ("media", "music"),
+            ("limit", "6"),
+        ])
+        .send()
+        .await
+        .map_err(|e| format!("Fallo de conexión con iTunes: {}", e))?;
+
+    if album_resp.status().is_success() {
+        if let Ok(json) = album_resp.json::<serde_json::Value>().await {
+            if let Some(results) = json.get("results").and_then(|v| v.as_array()) {
+                let target_album_low = clean_album.to_lowercase();
+                let target_artist_low = clean_artist.to_lowercase();
+
+                let best_album = results.iter().max_by_key(|a| {
+                    let name = a.get("collectionName").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+                    let art = a.get("artistName").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
+                    let mut score: i32 = 0;
+                    if name == target_album_low { score += 50; }
+                    else if name.contains(&target_album_low) || target_album_low.contains(&name) { score += 20; }
+                    if !target_artist_low.is_empty() && (art.contains(&target_artist_low) || target_artist_low.contains(&art)) {
+                        score += 30;
+                    }
+                    score
+                });
+
+                if let Some(col_id) = best_album.and_then(|a| a.get("collectionId")).and_then(|v| v.as_u64()) {
+                    let col_id_str = col_id.to_string();
+                    if let Ok(lookup_resp) = client
+                        .get("https://itunes.apple.com/lookup")
+                        .query(&[
+                            ("id", col_id_str.as_str()),
+                            ("entity", "song"),
+                            ("limit", "30"),
+                        ])
+                        .send()
+                        .await
+                    {
+                        if lookup_resp.status().is_success() {
+                            if let Ok(l_json) = lookup_resp.json::<serde_json::Value>().await {
+                                if let Some(l_results) = l_json.get("results").and_then(|v| v.as_array()) {
+                                    let tracks = extract_itunes_tracks(l_results);
+                                    if !tracks.is_empty() {
+                                        return serde_json::to_string(&tracks).map_err(|e| e.to_string());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. Respaldo directo por canciones si el álbum exacto no tuvo previews
+    let song_resp = client
+        .get("https://itunes.apple.com/search")
+        .query(&[
+            ("term", term.as_str()),
+            ("entity", "song"),
+            ("media", "music"),
+            ("limit", "10"),
+        ])
+        .send()
+        .await
+        .map_err(|e| format!("Fallo buscando canciones en iTunes: {}", e))?;
+
+    if song_resp.status().is_success() {
+        if let Ok(s_json) = song_resp.json::<serde_json::Value>().await {
+            if let Some(s_results) = s_json.get("results").and_then(|v| v.as_array()) {
+                let tracks = extract_itunes_tracks(s_results);
+                return serde_json::to_string(&tracks).map_err(|e| e.to_string());
+            }
+        }
+    }
+
+    Ok("[]".to_string())
+}
+
+// ----------------------------------------------------------------------------
 // 4. PUNTO DE ENTRADA TAURI V2
 // ----------------------------------------------------------------------------
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -230,7 +371,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_external,
             search_supabase_catalog,
-            search_google_books
+            search_google_books,
+            fetch_itunes_album_previews
         ])
         .run(tauri::generate_context!())
         .expect("error while running atenea application");

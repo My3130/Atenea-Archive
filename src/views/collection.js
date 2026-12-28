@@ -32,6 +32,7 @@ let currentRenderedCount = 0;
 let currentFilteredItems = [];
 let collectionObserver = null;
 let collectionEventsInitialized = false;
+let lastCollectionFilterKey = '';
 
 /**
  * Desconecta y libera el IntersectionObserver activo de la colección.
@@ -274,7 +275,7 @@ function updateFloatingDropzoneUI() {
         if (removed) {
           showToast(`Obra retirada de «${activeCol}».`, 'info');
           renderSidebarCollections();
-          renderCollection();
+          renderCollection({ preserveScroll: true });
         }
       }
       draggedItemId = null;
@@ -296,7 +297,7 @@ function updateFloatingDropzoneUI() {
 /**
  * Renderiza la vista principal de colección (cuadrícula, muros o lista).
  */
-export function renderCollection() {
+export function renderCollection(options = {}) {
   const mediaContainer = document.getElementById('media-container');
   const statsSummary = document.getElementById('stats-summary');
   const activeTagChip = document.getElementById('active-tag-chip');
@@ -304,6 +305,43 @@ export function renderCollection() {
   const activeCollectionChip = document.getElementById('active-collection-chip');
   const activeCollectionName = document.getElementById('active-collection-name');
   if (!mediaContainer) return;
+
+  const mainEl = document.querySelector('.main-content');
+  const filterKey = [
+    state.currentMediaFilter,
+    state.currentStatusFilter,
+    state.isWishlistFilterActive,
+    state.activeCollectionFilter,
+    state.activeTagFilter,
+    state.searchQuery,
+    state.sortBy,
+    state.currentViewMode
+  ].join('|');
+  const isSameFilter = filterKey === lastCollectionFilterKey;
+  lastCollectionFilterKey = filterKey;
+
+  const preserveScroll = options?.preserveScroll !== undefined
+    ? Boolean(options.preserveScroll)
+    : Boolean(isSameFilter && mainEl && mainEl.scrollTop > 0);
+
+  const mainContent = preserveScroll ? mainEl : null;
+  const prevScrollTop = mainContent ? mainContent.scrollTop : 0;
+  const targetMinCount = preserveScroll ? Math.max(CHUNK_SIZE, currentRenderedCount) : CHUNK_SIZE;
+
+  let anchorCandidates = [];
+  if (preserveScroll && mainContent) {
+    const mainRect = mainContent.getBoundingClientRect();
+    const cards = mediaContainer.children;
+    for (let i = 0; i < cards.length; i++) {
+      const el = cards[i];
+      if (!el.dataset?.id) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height > 0 && rect.bottom > mainRect.top + 4 && rect.top < mainRect.bottom) {
+        anchorCandidates.push({ id: el.dataset.id, topOffset: rect.top - mainRect.top });
+        if (anchorCandidates.length >= 4) break;
+      }
+    }
+  }
 
   currentFilteredItems = filterAndSortItems();
   currentRenderedCount = 0;
@@ -330,6 +368,7 @@ export function renderCollection() {
   mediaContainer.className = `media-container view-${state.currentViewMode}`;
 
   if (currentFilteredItems.length === 0) {
+    mediaContainer.style.minHeight = '';
     mediaContainer.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 50px;">
         No hay elementos que coincidan con los filtros seleccionados.
@@ -339,8 +378,41 @@ export function renderCollection() {
     return;
   }
 
+  const prevContainerHeight = preserveScroll ? mediaContainer.offsetHeight : 0;
+  if (prevContainerHeight > 0) {
+    mediaContainer.style.minHeight = `${prevContainerHeight}px`;
+  }
+
   mediaContainer.innerHTML = '';
-  appendNextCollectionChunk();
+  do {
+    appendNextCollectionChunk();
+  } while (
+    preserveScroll &&
+    currentRenderedCount < targetMinCount &&
+    currentRenderedCount < currentFilteredItems.length
+  );
+
+  if (mainContent) {
+    let anchored = false;
+    if (anchorCandidates.length > 0) {
+      const mainRect = mainContent.getBoundingClientRect();
+      const children = Array.from(mediaContainer.children);
+      for (const cand of anchorCandidates) {
+        const matchEl = children.find((el) => el.dataset?.id === cand.id);
+        if (matchEl) {
+          const newTopOffset = matchEl.getBoundingClientRect().top - mainRect.top;
+          mainContent.scrollTop += (newTopOffset - cand.topOffset);
+          anchored = true;
+          break;
+        }
+      }
+    }
+    if (!anchored) {
+      mainContent.scrollTop = prevScrollTop;
+    }
+  }
+
+  mediaContainer.style.minHeight = '';
   updateFloatingDropzoneUI();
 }
 
@@ -428,7 +500,7 @@ function initCollectionEventDelegation() {
         if (removed) {
           showToast(`Obra retirada de «${activeCol}».`, 'info');
           renderSidebarCollections();
-          renderCollection();
+          renderCollection({ preserveScroll: true });
         }
       }
       return;
@@ -442,8 +514,18 @@ function initCollectionEventDelegation() {
       if (!targetItem) return;
 
       const cycle = { 'todo': 'in_progress', 'in_progress': 'completed', 'completed': 'todo' };
-      targetItem.status = cycle[targetItem.status] || 'todo';
-      saveLibrary(renderCollection);
+      const nextStatus = cycle[targetItem.status] || 'todo';
+      targetItem.status = nextStatus;
+
+      if (state.currentStatusFilter === 'all') {
+        saveLibrary();
+        const nextIcon = getStatusIconName(targetItem.type, nextStatus);
+        statusBtn.className = `btn-status-toggle status-${nextStatus}`;
+        statusBtn.innerHTML = `<i data-lucide="${escapeHtml(nextIcon)}"></i>`;
+        refreshLucide();
+      } else {
+        saveLibrary(() => renderCollection({ preserveScroll: true }));
+      }
       return;
     }
 
@@ -540,7 +622,7 @@ function initSidebarCollectionsDelegation(onRenderActiveView) {
           showToast(`Obra agregada a "${colName}"`);
           renderSidebarCollections();
           if (state.activeCollectionFilter === colName) {
-            renderCollection();
+            renderCollection({ preserveScroll: true });
           }
         } else {
           showToast(`Esta obra ya pertenece a "${colName}".`, 'info');

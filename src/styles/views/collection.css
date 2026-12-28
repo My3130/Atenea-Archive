@@ -2,7 +2,8 @@
    1. VISTA COLECCIÓN (CUADRÍCULA NORMAL, MUROS DE PORTADAS Y LISTA)
    ============================================================================ */
 .media-container { 
-  padding: 16px 24px 40px 24px; 
+  padding: 16px 24px 40px 24px;
+  overflow-anchor: none; 
 }
 
 /* 1.1 CUADRÍCULA NORMAL CON FICHA COMPLETA */
@@ -22,8 +23,6 @@
   cursor: pointer;
   position: relative;
   contain: paint layout style;
-  content-visibility: auto;
-  contain-intrinsic-size: 200px 320px;
   transition: transform 0.18s ease, opacity 0.18s ease;
 }
 

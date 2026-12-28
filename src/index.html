@@ -760,69 +760,175 @@
   </dialog>
 
   <!-- 3. MODAL EL ANUARIO / CULTURAL WRAP -->
-  <dialog id="wrap-modal" class="modal modal-xl">
-    <div class="modal-box wrap-modal-box">
-      <button class="modal-close-x" id="btn-close-wrap">✕</button>
-      
-      <div class="wrap-header">
-        <div class="wrap-title-wrap">
-          <div class="wrap-badge-icon"><i data-lucide="sparkles"></i></div>
-          <div>
-            <h3 id="wrap-hero-title">Tu Año Cultural</h3>
-            <p>Retrospectiva de obras completadas, favoritos y huella artística</p>
-          </div>
-        </div>
-        <select id="wrap-year-select" class="wrap-year-dropdown" title="Cambiar año"></select>
-      </div>
+  <dialog id="wrap-modal" class="modal modal-xl" data-wrap-view="salon">
+    <div class="modal-box wrap-modal-box is-immersive" id="wrap-modal-box">
+      <button type="button" class="modal-close-x wrap-close-btn" id="btn-close-wrap" title="Cerrar Anuario">✕</button>
 
-      <div class="wrap-body-layout">
-        <div class="wrap-overview-grid">
-          <div class="wrap-stat-box">
-            <span class="wrap-stat-icon"><i data-lucide="layers"></i></span>
-            <div class="wrap-stat-val" id="wrap-stats-total">0</div>
-            <div class="wrap-stat-lbl">Total Completadas</div>
+      <!-- VISTA A: EL SALÓN 2.5D -->
+      <section id="wrap-salon-view" class="wrap-salon-view" aria-label="Salón Editorial del Anuario">
+        <div class="wrap-salon-stage" id="wrap-salon-stage">
+          <img
+            src="./assets/anuario-salon.webp"
+            alt="Salón nocturno editorial del Anuario Cultural"
+            class="wrap-salon-bg"
+            decoding="async"
+            draggable="false"
+          />
+
+          <!-- HUD Superior Minimalista -->
+          <header class="wrap-salon-hud-top">
+            <div class="wrap-salon-brand">
+              <span class="wrap-salon-eyebrow">Atenea · Salón Nocturno</span>
+              <div class="wrap-salon-title-row">
+                <select id="wrap-salon-year-select" class="wrap-salon-year-select" title="Cambiar año"></select>
+                <span class="wrap-salon-counter-pill" id="wrap-salon-total-pill">
+                  <strong id="wrap-salon-total-count">0</strong>
+                  <span>obras culminadas</span>
+                </span>
+              </div>
+            </div>
+          </header>
+
+          <!-- Capa Viva Dinámica (Poblada al abrir, vaciada al cerrar) -->
+          <div id="wrap-salon-dynamic-layer" class="wrap-salon-dynamic-layer"></div>
+
+          <!-- Botón Skip siempre visible en esquina inferior derecha -->
+          <button type="button" id="btn-wrap-skip" class="wrap-skip-btn">
+            <span>Skip</span>
+            <span class="wrap-skip-arrow">→</span>
+            <span>Ver Resumen</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- VISTA B: CARRUSEL CSS 3D REUTILIZABLE (CINE / LIBROS / MÚSICA) -->
+      <section id="wrap-carousel-view" class="wrap-carousel-view hidden" aria-label="Carrusel 3D de Obras">
+        <header class="wrap-carousel-header">
+          <div class="wrap-carousel-nav-left">
+            <button type="button" id="btn-carousel-back-salon" class="wrap-editorial-btn">
+              <i data-lucide="arrow-left"></i>
+              <span>Volver al Salón</span>
+            </button>
+            <div class="wrap-carousel-heading">
+              <span id="wrap-carousel-kicker" class="wrap-carousel-kicker">Pared de Cine</span>
+              <h3 id="wrap-carousel-title">Selección del Año</h3>
+            </div>
           </div>
-          <div class="wrap-stat-box">
-            <span class="wrap-stat-icon"><i data-lucide="book"></i></span>
-            <div class="wrap-stat-val" id="wrap-stats-books">0</div>
-            <div class="wrap-stat-lbl">Libros Leídos</div>
+
+          <div class="wrap-carousel-controls-right">
+            <div class="wrap-filter-pills" role="tablist" aria-label="Filtrar obras">
+              <button type="button" class="wrap-filter-pill active" id="btn-filter-featured" data-filter="featured" role="tab" aria-selected="true">
+                Destacadas (≥ 4.25★)
+              </button>
+              <button type="button" class="wrap-filter-pill" id="btn-filter-all" data-filter="all" role="tab" aria-selected="false">
+                Todas del año
+              </button>
+            </div>
+            <span id="wrap-carousel-counter" class="wrap-carousel-counter">00 / 00</span>
           </div>
-          <div class="wrap-stat-box">
-            <span class="wrap-stat-icon"><i data-lucide="film"></i></span>
-            <div class="wrap-stat-val" id="wrap-stats-movies">0</div>
-            <div class="wrap-stat-lbl">Películas Vistas</div>
+        </header>
+
+        <div class="wrap-carousel-stage" id="wrap-carousel-stage">
+          <button type="button" id="wrap-carousel-prev" class="wrap-carousel-arrow prev" aria-label="Obra anterior">
+            <i data-lucide="chevron-left"></i>
+          </button>
+
+          <div id="wrap-carousel-track" class="wrap-carousel-track"></div>
+          <div id="wrap-carousel-shelf-ledge" class="wrap-carousel-shelf-ledge hidden" aria-hidden="true"></div>
+
+          <button type="button" id="wrap-carousel-next" class="wrap-carousel-arrow next" aria-label="Obra siguiente">
+            <i data-lucide="chevron-right"></i>
+          </button>
+        </div>
+
+        <footer class="wrap-carousel-footer" id="wrap-carousel-footer">
+          <div class="wrap-carousel-meta">
+            <div class="wrap-carousel-meta-top">
+              <h4 id="wrap-carousel-item-title">—</h4>
+              <span id="wrap-carousel-item-rating" class="wrap-carousel-rating-badge"></span>
+            </div>
+            <p id="wrap-carousel-item-sub">—</p>
           </div>
-          <div class="wrap-stat-box">
-            <span class="wrap-stat-icon"><i data-lucide="disc"></i></span>
-            <div class="wrap-stat-val" id="wrap-stats-music">0</div>
-            <div class="wrap-stat-lbl">Discos Escuchados</div>
+          <div class="wrap-carousel-actions">
+            <button type="button" id="btn-carousel-open-detail" class="wrap-editorial-btn primary">
+              <i data-lucide="book-open"></i>
+              <span>Abrir Ficha</span>
+            </button>
+            <button type="button" id="btn-carousel-skip" class="wrap-editorial-btn">
+              <span>Ver Resumen →</span>
+            </button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- VISTA C: RESUMEN RÁPIDO TRADICIONAL -->
+      <section id="wrap-summary-view" class="wrap-summary-view hidden" aria-label="Resumen del Anuario Cultural">
+        <div class="wrap-header">
+          <div class="wrap-title-wrap">
+            <div class="wrap-badge-icon"><i data-lucide="sparkles"></i></div>
+            <div>
+              <h3 id="wrap-hero-title">Tu Año Cultural</h3>
+              <p>Retrospectiva de obras completadas, favoritos y huella artística</p>
+            </div>
+          </div>
+          <div class="wrap-summary-header-actions">
+            <button type="button" id="btn-wrap-back-salon" class="wrap-editorial-btn">
+              <i data-lucide="arrow-left"></i>
+              <span>Volver al Salón</span>
+            </button>
+            <select id="wrap-year-select" class="wrap-year-dropdown" title="Cambiar año"></select>
           </div>
         </div>
 
-        <div class="wrap-highlights-row">
-          <div class="wrap-highlight-card">
-            <div class="highlight-title"><i data-lucide="user-check"></i> Creador Más Consumido:</div>
-            <div id="wrap-top-creator" class="highlight-value">--</div>
+        <div class="wrap-body-layout">
+          <div class="wrap-overview-grid">
+            <div class="wrap-stat-box">
+              <span class="wrap-stat-icon"><i data-lucide="layers"></i></span>
+              <div class="wrap-stat-val" id="wrap-stats-total">0</div>
+              <div class="wrap-stat-lbl">Total Completadas</div>
+            </div>
+            <div class="wrap-stat-box">
+              <span class="wrap-stat-icon"><i data-lucide="book"></i></span>
+              <div class="wrap-stat-val" id="wrap-stats-books">0</div>
+              <div class="wrap-stat-lbl">Libros Leídos</div>
+            </div>
+            <div class="wrap-stat-box">
+              <span class="wrap-stat-icon"><i data-lucide="film"></i></span>
+              <div class="wrap-stat-val" id="wrap-stats-movies">0</div>
+              <div class="wrap-stat-lbl">Películas Vistas</div>
+            </div>
+            <div class="wrap-stat-box">
+              <span class="wrap-stat-icon"><i data-lucide="disc"></i></span>
+              <div class="wrap-stat-val" id="wrap-stats-music">0</div>
+              <div class="wrap-stat-lbl">Discos Escuchados</div>
+            </div>
           </div>
-          <div class="wrap-highlight-card">
-            <div class="highlight-title"><i data-lucide="calendar-check"></i> Mes Cumbre de Actividad:</div>
-            <div id="wrap-peak-month" class="highlight-value">--</div>
-          </div>
-        </div>
 
-        <div class="wrap-narrative-section">
-          <h4><i data-lucide="file-text"></i> Crónica y Resumen Curatorial del Año</h4>
-          <p id="wrap-narrative" class="wrap-narrative-text">Cargando crónica...</p>
-        </div>
-
-        <div class="wrap-star5-section">
-          <div class="star5-header">
-            <h4><i data-lucide="star" style="color:var(--star-gold);"></i> Muro de Obras Maestras (5 Estrellas ★)</h4>
-            <span id="wrap-star5-count" class="badge-pill">0 obras</span>
+          <div class="wrap-highlights-row">
+            <div class="wrap-highlight-card">
+              <div class="highlight-title"><i data-lucide="user-check"></i> Creador Más Consumido:</div>
+              <div id="wrap-top-creator" class="highlight-value">--</div>
+            </div>
+            <div class="wrap-highlight-card">
+              <div class="highlight-title"><i data-lucide="calendar-check"></i> Mes Cumbre de Actividad:</div>
+              <div id="wrap-peak-month" class="highlight-value">--</div>
+            </div>
           </div>
-          <div id="wrap-star5-grid" class="wrap-star5-grid"></div>
+
+          <div class="wrap-narrative-section">
+            <h4><i data-lucide="file-text"></i> Crónica y Resumen Curatorial del Año</h4>
+            <p id="wrap-narrative" class="wrap-narrative-text">Cargando crónica...</p>
+          </div>
+
+          <div class="wrap-star5-section">
+            <div class="star5-header">
+              <h4><i data-lucide="star" style="color:var(--star-gold);"></i> Muro de Obras Maestras (5 Estrellas ★)</h4>
+              <span id="wrap-star5-count" class="badge-pill">0 obras</span>
+            </div>
+            <div id="wrap-star5-grid" class="wrap-star5-grid"></div>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   </dialog>
 

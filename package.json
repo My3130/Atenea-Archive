@@ -1,7 +1,7 @@
 {
   "name": "biblioteca-atenea",
   "private": true,
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "description": "Atenea Archive es una aplicación de escritorio offline-first diseñada para catalogar y explorar tu colección cultural.",
   "scripts": {
